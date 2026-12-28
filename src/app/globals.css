@@ -92,11 +92,16 @@
 }
 
 @media print {
-  body {
+  @page {
+    size: A4 portrait;
+    margin: 8mm 8mm;
+  }
+  html, body {
     background: white !important;
     color: black !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+    font-size: 11px !important;
   }
   .no-print {
     display: none !important;
@@ -116,6 +121,7 @@
      border: none !important;
      padding: 0 !important;
      margin: 0 !important;
+     page-break-inside: avoid !important;
   }
   .print-only .card {
     border: none !important;
@@ -165,5 +171,32 @@
   body.printing-summary > *:not(.print-summary),
   body.printing-details > *:not(.print-details) {
     display: none;
+  }
+
+  /* Impressão A4 Paisagem do Infográfico Financeiro via Portal */
+  .infographic-print-sheet {
+    display: block !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    padding: 8mm !important;
+  }
+
+  body.printing-infographic > *:not(.infographic-print-sheet) {
+    display: none !important;
+  }
+
+  body.printing-infographic [role="dialog"],
+  body.printing-infographic [data-radix-portal] {
+    display: none !important;
+  }
+
+  @page infographic-landscape {
+    size: A4 landscape;
+    margin: 8mm;
+  }
+
+  .infographic-print-sheet {
+    page: infographic-landscape;
   }
 }

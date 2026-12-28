@@ -100,10 +100,12 @@ export interface Order {
   deliveryMethod?: DeliveryMethod;
   deliveryRecipient?: string;
   remainingAmountProofUrl?: string;
+  remainingAmountProofName?: string;
   sleeveColor?: SleeveColor[];
   cuffColor?: CuffColor[];
   collarColor?: CollarColor[];
   entryAmountProofUrl?: string;
+  entryAmountProofName?: string;
   remainingAmountPaid?: number;
   finalPaymentDate?: string;
   status?: string; // Add this line
@@ -123,6 +125,13 @@ export interface OrderCostDetails {
   totalCost: number;         // Custo total do lote/pedido (R$)
   netProfit: number;         // Lucro Líquido / Margem de Contribuição (R$)
   profitMarginPercent: number; // Margem de Lucro Real (%)
+  customStampCostPerPiece?: number; // Custo unitário negociado de estampa
+  dtfDetails?: {
+    meters: number;
+    freight: number;
+    meterPrice: number;
+    unitDtfCost: number;
+  };
 }
 
 export type LotStatus = 'Pendente' | 'Enviado para Facção' | 'Recebido da Facção' | 'Concluído';

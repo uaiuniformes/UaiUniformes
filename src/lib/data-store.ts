@@ -12,15 +12,9 @@ import type {
   OrderStage,
   CashFlowTransaction
 } from './types';
-import { 
-  mockCustomers, 
-  mockOrders, 
-  mockUsers, 
-  mockQuotes, 
-  mockCashFlowData, 
-  mockInventory 
-} from './mock-data';
-import { calculateOrderCosts } from './cost-calculator';
+import { calculateOrderCosts, DEFAULT_COST_RATES } from './cost-calculator';
+import { supabaseSync } from './supabase/sync';
+export type CostRates = typeof DEFAULT_COST_RATES;
 import {
   orderModels,
   materials,
@@ -49,21 +43,51 @@ const STORAGE_KEYS = {
   CASH_FLOW: 'uai_cash_flow_v1',
   INVENTORY: 'uai_inventory_v1',
   SETTINGS: 'uai_settings_v1',
+  COST_RATES: 'uai_cost_rates_v2',
 } as const;
 
 const EVENT_NAME = 'uai_datastore_change';
+
+function pruneHeavyMedia(val: any): any {
+  if (!Array.isArray(val)) return val;
+  return val.map((item) => {
+    if (item && typeof item === 'object') {
+      const copy = { ...item };
+      // Se houver imagens pesadas em base64 (> 60KB), substitui por placeholder leve
+      if (Array.isArray(copy.imageUrls)) {
+        copy.imageUrls = copy.imageUrls.map((url: string) => {
+          if (typeof url === 'string' && url.startsWith('data:image') && url.length > 60000) {
+            return 'https://placehold.co/800x400/4a5568/ffffff?text=Layout+Otimizado';
+          }
+          return url;
+        });
+      }
+      return copy;
+    }
+    return item;
+  });
+}
 
 function getStorageItem<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined') return fallback;
   try {
     const item = localStorage.getItem(key);
     if (!item) {
-      localStorage.setItem(key, JSON.stringify(fallback));
+      setStorageItem(key, fallback);
       return fallback;
     }
-    return JSON.parse(item) as T;
+    const parsed = JSON.parse(item) as T;
+    // Se orders tiver dados gigantescos acumulados de uploads anteriores, limpa preventivamente
+    if (key === STORAGE_KEYS.ORDERS && Array.isArray(parsed) && item.length > 3000000) {
+      const cleaned = pruneHeavyMedia(parsed) as T;
+      try {
+        localStorage.setItem(key, JSON.stringify(cleaned));
+      } catch {}
+      return cleaned;
+    }
+    return parsed;
   } catch (err) {
-    console.error(`Error reading ${key} from localStorage:`, err);
+    console.warn(`[Storage] Aviso ao ler ${key} do localStorage:`, err);
     return fallback;
   }
 }
@@ -73,8 +97,40 @@ function setStorageItem<T>(key: string, value: T): void {
   try {
     localStorage.setItem(key, JSON.stringify(value));
     window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: { key } }));
-  } catch (err) {
-    console.error(`Error saving ${key} to localStorage:`, err);
+  } catch (err: any) {
+    // Tratamento de QuotaExceededError (cota de 5MB do navegador estourada por imagens pesadas)
+    const isQuota = 
+      err?.name === 'QuotaExceededError' || 
+      err?.name === 'NS_ERROR_DOM_QUOTA_REACHED' || 
+      err?.code === 22 || 
+      err?.code === 1014;
+
+    if (isQuota && Array.isArray(value)) {
+      try {
+        console.warn(`[Storage] Limite de 5MB atingido ao salvar "${key}". Compactando dados pesados...`);
+        const cleaned = pruneHeavyMedia(value);
+        localStorage.setItem(key, JSON.stringify(cleaned));
+        window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: { key } }));
+        return;
+      } catch (retryErr) {
+        // Se ainda assim persistir, limpa imagens antigas mantendo pedidos intactos
+        try {
+          const aggressive = value.map((ord: any, idx: number) => {
+            if (idx > 2 && Array.isArray(ord.imageUrls)) {
+              return { ...ord, imageUrls: [] };
+            }
+            return ord;
+          });
+          localStorage.setItem(key, JSON.stringify(aggressive));
+          window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: { key } }));
+          return;
+        } catch (finalErr) {
+          console.warn(`[Storage] Não foi possível persistir no localStorage:`, finalErr);
+        }
+      }
+    } else {
+      console.warn(`[Storage] Aviso ao salvar ${key}:`, err);
+    }
   }
 }
 
@@ -97,7 +153,7 @@ const defaultSettingsCategories: Record<string, string[]> = {
   responsibles: [...internalResponsibles],
   cutters: [...cutters],
   seamstresses: [...seamstresses],
-  cities: [...new Set(mockCustomers.map(c => c.city).filter(Boolean))] as string[],
+  cities: [] as string[],
 };
 
 // ========================
@@ -107,7 +163,7 @@ const defaultSettingsCategories: Record<string, string[]> = {
 export const dataStore = {
   // --- CUSTOMERS ---
   getCustomers(): Customer[] {
-    return getStorageItem<Customer[]>(STORAGE_KEYS.CUSTOMERS, mockCustomers);
+    return getStorageItem<Customer[]>(STORAGE_KEYS.CUSTOMERS, []);
   },
   getCustomerById(id: string): Customer | undefined {
     return this.getCustomers().find(c => c.id === id);
@@ -120,6 +176,7 @@ export const dataStore = {
         const updated = { ...list[index], ...customerData } as Customer;
         list[index] = updated;
         setStorageItem(STORAGE_KEYS.CUSTOMERS, list);
+        supabaseSync.syncCustomer(updated);
         return updated;
       }
     }
@@ -146,25 +203,30 @@ export const dataStore = {
     };
     list.unshift(newCustomer);
     setStorageItem(STORAGE_KEYS.CUSTOMERS, list);
+    supabaseSync.syncCustomer(newCustomer);
     return newCustomer;
   },
   deleteCustomer(id: string): void {
     const list = this.getCustomers().filter(c => c.id !== id);
     setStorageItem(STORAGE_KEYS.CUSTOMERS, list);
+    supabaseSync.deleteCustomer(id);
   },
 
   // --- ORDERS ---
   getOrders(): Order[] {
-    const list = getStorageItem<Order[]>(STORAGE_KEYS.ORDERS, mockOrders);
+    const list = getStorageItem<Order[]>(STORAGE_KEYS.ORDERS, []);
     return list.map(o => {
       if (!o.costDetails) {
-        o.costDetails = calculateOrderCosts({
-          model: o.model,
-          material: o.material,
-          stampTypes: o.type,
-          quantity: o.quantity,
-          totalValue: o.value,
-        });
+        return {
+          ...o,
+          costDetails: calculateOrderCosts({
+            model: o.model,
+            material: o.material,
+            stampTypes: o.type,
+            quantity: o.quantity,
+            totalValue: o.value,
+          }),
+        };
       }
       return o;
     });
@@ -196,6 +258,7 @@ export const dataStore = {
       } as Order;
       list[existingIndex] = updated;
       setStorageItem(STORAGE_KEYS.ORDERS, list);
+      supabaseSync.syncOrder(updated);
       return updated;
     }
 
@@ -245,6 +308,7 @@ export const dataStore = {
 
     list.unshift(newOrder);
     setStorageItem(STORAGE_KEYS.ORDERS, list);
+    supabaseSync.syncOrder(newOrder);
     return newOrder;
   },
   advanceOrderStage(orderId: string, newStage: OrderStage, details?: Record<string, any>): Order | null {
@@ -264,6 +328,7 @@ export const dataStore = {
     };
     list[index] = updated;
     setStorageItem(STORAGE_KEYS.ORDERS, list);
+    supabaseSync.syncOrder(updated);
     return updated;
   },
   cancelOrder(orderId: string, reason?: string): Order | null {
@@ -281,6 +346,7 @@ export const dataStore = {
     };
     list[index] = updated;
     setStorageItem(STORAGE_KEYS.ORDERS, list);
+    supabaseSync.syncOrder(updated);
     return updated;
   },
   deleteOrder(orderId: string): void {
@@ -299,6 +365,7 @@ export const dataStore = {
     };
     list[index] = updated;
     setStorageItem(STORAGE_KEYS.ORDERS, list);
+    supabaseSync.syncOrder(updated);
   },
   restoreOrder(orderId: string, targetStage: OrderStage = 'Corte'): Order | null {
     const list = this.getOrders();
@@ -315,12 +382,13 @@ export const dataStore = {
     };
     list[index] = updated;
     setStorageItem(STORAGE_KEYS.ORDERS, list);
+    supabaseSync.syncOrder(updated);
     return updated;
   },
 
   // --- QUOTES ---
   getQuotes(): Quote[] {
-    return getStorageItem<Quote[]>(STORAGE_KEYS.QUOTES, mockQuotes);
+    return getStorageItem<Quote[]>(STORAGE_KEYS.QUOTES, []);
   },
   saveQuote(quoteData: Partial<Quote>): Quote {
     const list = this.getQuotes();
@@ -330,6 +398,7 @@ export const dataStore = {
         const updated = { ...list[index], ...quoteData } as Quote;
         list[index] = updated;
         setStorageItem(STORAGE_KEYS.QUOTES, list);
+        supabaseSync.syncQuote(updated);
         return updated;
       }
     }
@@ -351,11 +420,13 @@ export const dataStore = {
     };
     list.unshift(newQuote);
     setStorageItem(STORAGE_KEYS.QUOTES, list);
+    supabaseSync.syncQuote(newQuote);
     return newQuote;
   },
   deleteQuote(id: string): void {
     const list = this.getQuotes().filter(q => q.id !== id);
     setStorageItem(STORAGE_KEYS.QUOTES, list);
+    supabaseSync.deleteQuote(id);
   },
   convertQuoteToOrder(quoteId: string): Order | null {
     const quote = this.getQuotes().find(q => q.id === quoteId);
@@ -380,7 +451,7 @@ export const dataStore = {
 
   // --- EMPLOYEES / USERS ---
   getUsers(): User[] {
-    return getStorageItem<User[]>(STORAGE_KEYS.USERS, mockUsers);
+    return getStorageItem<User[]>(STORAGE_KEYS.USERS, []);
   },
   saveUser(userData: Partial<User>): User {
     const list = this.getUsers();
@@ -390,6 +461,7 @@ export const dataStore = {
         const updated = { ...list[index], ...userData } as User;
         list[index] = updated;
         setStorageItem(STORAGE_KEYS.USERS, list);
+        supabaseSync.syncUser(updated);
         return updated;
       }
     }
@@ -408,11 +480,13 @@ export const dataStore = {
     };
     list.push(newUser);
     setStorageItem(STORAGE_KEYS.USERS, list);
+    supabaseSync.syncUser(newUser);
     return newUser;
   },
   deleteUser(id: string): void {
     const list = this.getUsers().filter(u => u.id !== id);
     setStorageItem(STORAGE_KEYS.USERS, list);
+    supabaseSync.deleteUser(id);
   },
 
   // --- SETTINGS LISTS ---
@@ -431,6 +505,7 @@ export const dataStore = {
     if (!currentList.includes(trimmed)) {
       categories[categoryKey] = [...currentList, trimmed];
       setStorageItem(STORAGE_KEYS.SETTINGS, categories);
+      supabaseSync.syncSettingsCategories(categories);
     }
   },
   updateCategoryItem(categoryKey: string, oldItem: string, newItem: string): void {
@@ -440,12 +515,14 @@ export const dataStore = {
     const currentList = categories[categoryKey] || defaultSettingsCategories[categoryKey] || [];
     categories[categoryKey] = currentList.map(i => (i === oldItem ? trimmed : i));
     setStorageItem(STORAGE_KEYS.SETTINGS, categories);
+    supabaseSync.syncSettingsCategories(categories);
   },
   deleteCategoryItem(categoryKey: string, item: string): void {
     const categories = this.getSettingsCategories();
     const currentList = categories[categoryKey] || defaultSettingsCategories[categoryKey] || [];
     categories[categoryKey] = currentList.filter(i => i !== item);
     setStorageItem(STORAGE_KEYS.SETTINGS, categories);
+    supabaseSync.syncSettingsCategories(categories);
   },
   reorderCategoryItems(categoryKey: string, startIndex: number, endIndex: number): void {
     const categories = this.getSettingsCategories();
@@ -454,11 +531,12 @@ export const dataStore = {
     currentList.splice(endIndex, 0, removed);
     categories[categoryKey] = currentList;
     setStorageItem(STORAGE_KEYS.SETTINGS, categories);
+    supabaseSync.syncSettingsCategories(categories);
   },
 
   // --- CASH FLOW ---
   getCashFlowRecords(): DailyCashRecord[] {
-    return getStorageItem<DailyCashRecord[]>(STORAGE_KEYS.CASH_FLOW, mockCashFlowData);
+    return getStorageItem<DailyCashRecord[]>(STORAGE_KEYS.CASH_FLOW, []);
   },
   saveCashFlowRecord(updatedRecord: DailyCashRecord): void {
     const records = this.getCashFlowRecords();
@@ -469,11 +547,52 @@ export const dataStore = {
       records.push(updatedRecord);
     }
     setStorageItem(STORAGE_KEYS.CASH_FLOW, records);
+    supabaseSync.syncCashFlow(updatedRecord);
   },
 
   // --- INVENTORY ---
   getInventory(): InventoryItem[] {
-    return getStorageItem<InventoryItem[]>(STORAGE_KEYS.INVENTORY, mockInventory);
+    return getStorageItem<InventoryItem[]>(STORAGE_KEYS.INVENTORY, []);
+  },
+  saveInventoryItem(itemData: Partial<InventoryItem>): InventoryItem {
+    const list = this.getInventory();
+    if (itemData.id) {
+      const index = list.findIndex(i => i.id === itemData.id);
+      if (index !== -1) {
+        const updated: InventoryItem = {
+          ...list[index],
+          ...itemData,
+          lastUpdated: new Date().toISOString(),
+        };
+        list[index] = updated;
+        setStorageItem(STORAGE_KEYS.INVENTORY, list);
+        supabaseSync.syncInventoryItem(updated);
+        return updated;
+      }
+    }
+    const maxNumber = list.reduce((max, i) => {
+      const match = i.id.match(/\d+/);
+      const num = match ? parseInt(match[0], 10) : 0;
+      return num > max ? num : max;
+    }, 0);
+    const newItem: InventoryItem = {
+      id: `INV${String(maxNumber + 1).padStart(3, '0')}`,
+      category: itemData.category || 'Malha PV',
+      name: itemData.name || '',
+      color: itemData.color || '',
+      quantity: Number(itemData.quantity) || 0,
+      supplier: itemData.supplier || '',
+      lastUpdated: new Date().toISOString(),
+    };
+    list.unshift(newItem);
+    setStorageItem(STORAGE_KEYS.INVENTORY, list);
+    supabaseSync.syncInventoryItem(newItem);
+    return newItem;
+  },
+  deleteInventoryItem(id: string): void {
+    const list = this.getInventory().filter(i => i.id !== id);
+    setStorageItem(STORAGE_KEYS.INVENTORY, list);
+    supabaseSync.deleteInventoryItem(id);
   },
   addInventoryMovement(itemId: string, movement: Omit<InventoryMovement, 'id' | 'itemId'>): InventoryItem | null {
     const list = this.getInventory();
@@ -492,7 +611,42 @@ export const dataStore = {
     };
     list[index] = updatedItem;
     setStorageItem(STORAGE_KEYS.INVENTORY, list);
+    supabaseSync.syncInventoryItem(updatedItem);
     return updatedItem;
+  },
+
+  // --- CUSTOS & FORMAÇÃO DE PREÇO (CPV / CMV) ---
+  getCostRates(): CostRates {
+    const saved = getStorageItem<Partial<CostRates>>(STORAGE_KEYS.COST_RATES, DEFAULT_COST_RATES);
+    return {
+      ...DEFAULT_COST_RATES,
+      ...saved,
+      fabricByMaterial: {
+        ...DEFAULT_COST_RATES.fabricByMaterial,
+        ...(saved.fabricByMaterial || {}),
+      },
+      laborByModel: {
+        ...DEFAULT_COST_RATES.laborByModel,
+        ...(saved.laborByModel || {}),
+      },
+      stampByType: {
+        ...DEFAULT_COST_RATES.stampByType,
+        ...(saved.stampByType || {}),
+      },
+      accessoriesByModel: {
+        ...DEFAULT_COST_RATES.accessoriesByModel,
+        ...(saved.accessoriesByModel || {}),
+      },
+    };
+  },
+  saveCostRates(rates: CostRates): void {
+    setStorageItem(STORAGE_KEYS.COST_RATES, rates);
+    supabaseSync.syncCostRates(rates);
+  },
+  resetCostRates(): CostRates {
+    setStorageItem(STORAGE_KEYS.COST_RATES, DEFAULT_COST_RATES);
+    supabaseSync.syncCostRates(DEFAULT_COST_RATES);
+    return DEFAULT_COST_RATES;
   },
 
   // --- BACKUP & RESTORE ---
@@ -507,6 +661,7 @@ export const dataStore = {
       cashFlow: this.getCashFlowRecords(),
       inventory: this.getInventory(),
       settings: this.getSettingsCategories(),
+      costRates: this.getCostRates(),
     };
     return JSON.stringify(backup, null, 2);
   },
@@ -520,6 +675,7 @@ export const dataStore = {
       if (data.cashFlow) setStorageItem(STORAGE_KEYS.CASH_FLOW, data.cashFlow);
       if (data.inventory) setStorageItem(STORAGE_KEYS.INVENTORY, data.inventory);
       if (data.settings) setStorageItem(STORAGE_KEYS.SETTINGS, data.settings);
+      if (data.costRates) setStorageItem(STORAGE_KEYS.COST_RATES, data.costRates);
       window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: { key: 'all' } }));
       return true;
     } catch (e) {
@@ -698,5 +854,32 @@ export function useCashFlow() {
     records,
     refresh,
     saveRecord: (rec: DailyCashRecord) => dataStore.saveCashFlowRecord(rec),
+  };
+}
+
+export function useInventory() {
+  const [items, setItems] = useState<InventoryItem[]>([]);
+
+  const refresh = useCallback(() => {
+    setItems(dataStore.getInventory());
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    const handleUpdate = () => refresh();
+    window.addEventListener(EVENT_NAME, handleUpdate);
+    window.addEventListener('storage', handleUpdate);
+    return () => {
+      window.removeEventListener(EVENT_NAME, handleUpdate);
+      window.removeEventListener('storage', handleUpdate);
+    };
+  }, [refresh]);
+
+  return {
+    items,
+    refresh,
+    saveItem: dataStore.saveInventoryItem.bind(dataStore),
+    deleteItem: dataStore.deleteInventoryItem.bind(dataStore),
+    addMovement: dataStore.addInventoryMovement.bind(dataStore),
   };
 }

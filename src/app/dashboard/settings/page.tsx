@@ -3,18 +3,18 @@
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { 
-  ArrowLeft, 
-  Home, 
-  UserPlus, 
-  ListPlus, 
-  Edit, 
-  Trash2, 
-  GripVertical, 
-  Download, 
-  Upload, 
-  Database, 
-  FileSpreadsheet, 
+import {
+  ArrowLeft,
+  Home,
+  UserPlus,
+  ListPlus,
+  Edit,
+  Trash2,
+  GripVertical,
+  Download,
+  Upload,
+  Database,
+  FileSpreadsheet,
   RotateCcw,
   CheckCircle2,
   Plus
@@ -25,6 +25,8 @@ import { LoaderLink } from '@/components/dashboard/loader-link';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { dataStore } from '@/lib/data-store';
+import { CostRatesSettings } from '@/components/settings/cost-rates-settings';
+import { SupabaseSyncSettings } from '@/components/settings/supabase-sync-settings';
 import { DragDropContext, Droppable, Draggable, type DropResult } from 'react-beautiful-dnd';
 import {
   AlertDialog,
@@ -131,12 +133,12 @@ const SettingsList = ({ categoryKey, title, items, onItemsChange }: SettingsList
             <CardTitle>{title}</CardTitle>
             <CardDescription>{items.length} itens cadastrados</CardDescription>
           </div>
-          
+
           <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
             <DialogTrigger asChild>
               <Button size="sm">
                 <Plus className="mr-2 h-4 w-4" />
-                Adicionar {title.replace(/s$/, '')}
+                Adicionar Novo Item
               </Button>
             </DialogTrigger>
             <DialogContent>
@@ -195,9 +197,9 @@ const SettingsList = ({ categoryKey, title, items, onItemsChange }: SettingsList
                             </div>
 
                             <div className="flex items-center gap-1">
-                              <Button 
-                                variant="ghost" 
-                                size="icon" 
+                              <Button
+                                variant="ghost"
+                                size="icon"
                                 className="h-8 w-8 hover:text-primary"
                                 onClick={() => handleStartEdit(item)}
                               >
@@ -268,40 +270,52 @@ const SettingsList = ({ categoryKey, title, items, onItemsChange }: SettingsList
 };
 
 const settingTabsConfig = [
+  { id: 'supabase', label: '☁️ Nuvem / Supabase', isSupabase: true },
+  { id: 'cost-rates', label: '💰 Custos & Precificação (CPV)', isCostRates: true },
   { id: 'backup', label: '💾 Backup e Exportação', isBackup: true },
   { id: 'employees', label: '👥 Funcionários e Permissões', isSpecial: true },
-  { id: 'models', label: 'Modelos de Peça' },
-  { id: 'materials', label: 'Materiais' },
-  { id: 'colors', label: 'Cores de Peça' },
-  { id: 'sleeve-colors', label: 'Cores de Manga' },
-  { id: 'cuff-colors', label: 'Cores de Punho' },
-  { id: 'collar-colors', label: 'Cores de Gola' },
-  { id: 'stamps', label: 'Estampas' },
-  { id: 'collars', label: 'Tipos de Gola' },
-  { id: 'sleeves', label: 'Tipos de Manga' },
-  { id: 'additionals', label: 'Adicionais' },
-  { id: 'payment-forms', label: 'Formas de Pagamento' },
-  { id: 'payment-conditions', label: 'Condições de Pagamento' },
-  { id: 'situations', label: 'Situação / Etapas' },
-  { id: 'production-types', label: 'Tipo de Produção' },
-  { id: 'responsibles', label: 'Responsáveis Internos' },
-  { id: 'cutters', label: 'Cortadeiras' },
-  { id: 'seamstresses', label: 'Costureiras' },
-  { id: 'cities', label: 'Cidades' },
+  { id: 'models', label: '👔 Modelos de Peça' },
+  { id: 'materials', label: '🧵 Materiais' },
+  { id: 'colors', label: '🎨 Cores de Peça' },
+  { id: 'sleeve-colors', label: '👕 Cores de Manga' },
+  { id: 'cuff-colors', label: '🪡 Cores de Punho' },
+  { id: 'collar-colors', label: '🧣 Cores de Gola' },
+  { id: 'stamps', label: '🖼️ Estampas' },
+  { id: 'collars', label: '📐 Tipos de Gola' },
+  { id: 'sleeves', label: '📏 Tipos de Manga' },
+  { id: 'additionals', label: '➕ Adicionais' },
+  { id: 'payment-forms', label: '💳 Formas de Pagamento' },
+  { id: 'payment-conditions', label: '📅 Condições de Pagamento' },
+  { id: 'situations', label: '🔄 Situação / Etapas' },
+  { id: 'production-types', label: '🏭 Tipo de Produção' },
+  { id: 'responsibles', label: '👤 Responsáveis Internos' },
+  { id: 'cutters', label: '✂️ Cortadeiras' },
+  { id: 'seamstresses', label: '🪡 Costureiras' },
+  { id: 'cities', label: '📍 Cidades' },
 ];
 
 export default function SettingsPage() {
   const router = useRouter();
   const { showLoader } = useLoader();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = React.useState('backup');
+  const [activeTab, setActiveTab] = React.useState('cost-rates');
   const [categoryItems, setCategoryItems] = React.useState<Record<string, string[]>>({});
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const searchParams = new URLSearchParams(window.location.search);
+      const tabParam = searchParams.get('tab');
+      if (tabParam && settingTabsConfig.some((t) => t.id === tabParam)) {
+        setActiveTab(tabParam);
+      }
+    }
+  }, []);
 
   const loadAllCategories = React.useCallback(() => {
     const map: Record<string, string[]> = {};
     settingTabsConfig.forEach((tab) => {
-      if (!tab.isSpecial && !tab.isBackup) {
+      if (!tab.isSpecial && !tab.isBackup && !(tab as any).isCostRates) {
         map[tab.id] = dataStore.getCategoryItems(tab.id);
       }
     });
@@ -453,6 +467,9 @@ export default function SettingsPage() {
         </nav>
 
         <main className="md:col-span-3">
+          {activeTab === 'supabase' && <SupabaseSyncSettings />}
+          {activeTab === 'cost-rates' && <CostRatesSettings />}
+
           {activeTab === 'backup' && (
             <div className="space-y-6">
               <Card>
@@ -501,8 +518,8 @@ export default function SettingsPage() {
                           className="hidden"
                           onChange={handleFileImport}
                         />
-                        <Button 
-                          variant="outline" 
+                        <Button
+                          variant="outline"
                           className="w-full"
                           onClick={() => fileInputRef.current?.click()}
                         >
@@ -580,7 +597,7 @@ export default function SettingsPage() {
           )}
 
           {settingTabsConfig
-            .filter((t) => !t.isSpecial && !t.isBackup)
+            .filter((t) => !t.isSpecial && !t.isBackup && !(t as any).isCostRates && !(t as any).isSupabase)
             .map((tab) =>
               activeTab === tab.id ? (
                 <SettingsList

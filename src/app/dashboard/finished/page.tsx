@@ -64,7 +64,7 @@ const sublimationAbbreviations: { [key: string]: string } = {
 
 interface OrderRowProps {
   order: Order;
-  onStageChange: (orderId: string, newStage: OrderStage, correctionReason?: string) => void;
+  onStageChange: (orderId: string, newStage: OrderStage, correctionReason?: string, extraDetails?: Record<string, any>) => void;
 }
 
 function OrderRow({ order, onStageChange }: OrderRowProps) {
@@ -167,8 +167,7 @@ function OrderRow({ order, onStageChange }: OrderRowProps) {
             <DeliveryConfirmationDialog
                 order={order}
                 onConfirm={(details) => {
-                    console.log("Delivery Confirmed with details:", details);
-                    onStageChange(order.id, 'Entregue');
+                    onStageChange(order.id, 'Entregue', undefined, details);
                 }}
                 onMoveToCorrection={(reason) => onStageChange(order.id, 'Correção', reason)}
             >
@@ -240,12 +239,15 @@ function FinishedPageContent() {
     setFilteredOrders(results);
   }, [searchTerm, baseOrders]);
 
-  const handleStageChange = async (orderId: string, newStage: OrderStage, correctionReason?: string) => {
+  const handleStageChange = async (orderId: string, newStage: OrderStage, correctionReason?: string, extraDetails?: Record<string, any>) => {
     showLoader();
     try {
         await new Promise(resolve => setTimeout(resolve, 300));
         const order = orders.find((o) => o.id === orderId);
-        advanceOrderStage(orderId, newStage, correctionReason ? { reason: correctionReason } : undefined);
+        advanceOrderStage(orderId, newStage, {
+          ...(extraDetails || {}),
+          ...(correctionReason ? { reason: correctionReason } : {}),
+        });
     
         if (order) {
             toast({

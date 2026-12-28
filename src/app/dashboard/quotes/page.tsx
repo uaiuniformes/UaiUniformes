@@ -17,7 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { MoreHorizontal, ArrowLeft, Home, PlusCircle, ArrowRightCircle, Trash2 } from 'lucide-react';
+import { MoreHorizontal, ArrowLeft, Home, PlusCircle, ArrowRightCircle, Trash2, Globe, ClipboardList } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,6 +50,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { SiteOrcamentosTab } from '@/components/quotes/site-orcamentos-tab';
 import { useRouter } from 'next/navigation';
 import { useLoader } from '@/hooks/use-loader';
 import { LoaderLink } from '@/components/dashboard/loader-link';
@@ -314,39 +316,58 @@ export default function QuotesPage() {
         </div>
       </CardHeader>
       <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Cliente</TableHead>
-              <TableHead>Produto</TableHead>
-              <TableHead>Cor</TableHead>
-              <TableHead>Estampa</TableHead>
-              <TableHead>Data Criação</TableHead>
-              <TableHead>Data Validade</TableHead>
-              <TableHead>
-                <span className="sr-only">Ações</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {quotes.length > 0 ? (
-              quotes.map((quote) => (
-                <QuoteRow 
-                  key={quote.id} 
-                  quote={quote} 
-                  onDelete={handleDeleteQuote}
-                  onConvert={handleConvertToOrder}
-                />
-              ))
-            ) : (
-              <TableRow>
-                <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                  Nenhum orçamento cadastrado. Clique em "Criar Orçamento".
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+        <Tabs defaultValue="site" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="site" className="flex items-center gap-1.5">
+              <Globe className="h-4 w-4" />
+              Orçamentos do Site
+            </TabsTrigger>
+            <TabsTrigger value="internal" className="flex items-center gap-1.5">
+              <ClipboardList className="h-4 w-4" />
+              Orçamentos Internos ({quotes.length})
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="site">
+            <SiteOrcamentosTab />
+          </TabsContent>
+
+          <TabsContent value="internal">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Cliente</TableHead>
+                  <TableHead>Produto</TableHead>
+                  <TableHead>Cor</TableHead>
+                  <TableHead>Estampa</TableHead>
+                  <TableHead>Data Criação</TableHead>
+                  <TableHead>Data Validade</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Ações</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {quotes.length > 0 ? (
+                  quotes.map((quote) => (
+                    <QuoteRow 
+                      key={quote.id} 
+                      quote={quote} 
+                      onDelete={handleDeleteQuote}
+                      onConvert={handleConvertToOrder}
+                    />
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
+                      Nenhum orçamento cadastrado. Clique em &ldquo;Criar Orçamento&rdquo;.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </TabsContent>
+        </Tabs>
       </CardContent>
     </Card>
   );

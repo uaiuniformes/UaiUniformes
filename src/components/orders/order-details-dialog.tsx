@@ -43,6 +43,7 @@ import { Button } from '../ui/button';
 import { Edit, Printer, RefreshCcw, MessageSquare, QrCode, Copy } from 'lucide-react';
 import { buildWhatsAppMessage, openWhatsApp } from '@/lib/whatsapp';
 import { OrderCostBreakdown } from './order-cost-breakdown';
+import { ReceiptAttachment } from './receipt-attachment';
 import Link from 'next/link';
 import { useLoader } from '@/hooks/use-loader';
 import { LoaderLink } from '../dashboard/loader-link';
@@ -369,6 +370,33 @@ export function OrderDetailsDialog({ orderId, trigger, showActions = false, isPr
                                 <DetailItem label="Forma de Pagamento" value={getPaymentConditionString(order.paymentMethod)} />
                                 <DetailItem label="Condição de Pagamento" value={getPaymentConditionString(order.paymentCondition)} />
                             </div>
+
+                            {/* Comprovantes Financeiros Anexados */}
+                            {(order.entryAmountProofUrl || order.remainingAmountProofUrl) && (
+                              <div className="space-y-2 pt-2">
+                                <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Comprovantes Financeiros</h4>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                  {order.entryAmountProofUrl && (
+                                    <ReceiptAttachment
+                                      id="dialog-proof-entry"
+                                      label="Comprovante de Entrada"
+                                      value={order.entryAmountProofUrl}
+                                      fileName={order.entryAmountProofName || 'Comprovante_Entrada'}
+                                      readOnly={true}
+                                    />
+                                  )}
+                                  {order.remainingAmountProofUrl && (
+                                    <ReceiptAttachment
+                                      id="dialog-proof-remaining"
+                                      label="Comprovante Restante"
+                                      value={order.remainingAmountProofUrl}
+                                      fileName={order.remainingAmountProofName || 'Comprovante_Restante'}
+                                      readOnly={true}
+                                    />
+                                  )}
+                                </div>
+                              </div>
+                            )}
                         </div>
                     )}
 

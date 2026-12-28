@@ -1,88 +1,75 @@
 
 export const manualContent = `
-# Manual do Sistema de Gerenciamento de Produção
+# Manual do Sistema de Gerenciamento de Produção - Uai Uniformes
 
 ## 1. Visão Geral
-Este documento serve como um guia completo para o Sistema de Gerenciamento de Produção da Lacort. Ele foi projetado para otimizar o acompanhamento de pedidos, desde a criação até a entrega, proporcionando uma visão clara e em tempo real de cada etapa do processo.
+Este documento serve como o guia operacional completo do Sistema de Gerenciamento de Produção da Uai Uniformes. O sistema foi desenvolvido para acompanhar todos os pedidos desde a venda, corte, estamparia, costura e arremate até a entrega final ao cliente, integrando custos de produção (CPV/CMV) e lucratividade líquida em tempo real.
 
 ## 2. Manual do Usuário
 
-### 2.1. Login
-- **Acesso**: A primeira tela é a de login. Insira seu email ('Admin@Uai.com') e senha ('@Uai2026') para acessar o sistema.
-- **Recuperação de Senha**: Funcionalidade não implementada nesta versão.
+### 2.1. Login e Acesso
+- **Acesso**: Insira seu e-mail e senha cadastrados no sistema.
+- **Níveis de Acesso**: Administrador, Gerente, Vendedor e Cortadeira possuem permissões personalizadas.
 
 ### 2.2. Dashboard Principal
-O Dashboard é a sua central de comando. Ao entrar no sistema, você visualiza:
-- **Ações Rápidas**: Atalhos para 'Novo Cliente' e 'Novo Pedido'.
-- **Cartões de Estatísticas (Kanban)**: Cada cartão representa uma etapa da produção (Corte, Estampagem, etc.) e mostra a quantidade de pedidos naquela etapa. Clicar em um cartão leva você para a página da etapa correspondente.
-- **Gráficos de Análise**: Gráficos de barras e pizza que mostram a produção por responsável, desempenho de corte e a distribuição de pedidos por etapa.
-- **Tabela de Pedidos Recentes**: Lista os pedidos criados na última semana. Clicar no ícone de olho abre um pop-up com os detalhes do pedido.
+O painel inicial é o centro de controle da fábrica:
+- **Ações Rápidas**: Atalhos para 'Novo Cliente', 'Novo Pedido' e 'Fluxo de Caixa'.
+- **Cards de Etapas da Produção**: Indicadores visuais com a quantidade exata de pedidos em cada fase:
+  - Produção Geral, Corte, Estampa, Separação, Costura, Arremate, Correção, Finalizados e Entregues.
+  - Clicar em qualquer card leva diretamente à fila de trabalho daquela etapa.
+- **Gráficos Analíticos**:
+  - Produção por Responsável (volume por vendedor/gestor).
+  - Desempenho de Corte (peças cortadas por cortadeira).
+  - Distribuição por Etapa (visão geral do fluxo da fábrica).
 
-### 2.3. Gerenciamento de Pedidos
+### 2.3. Gestão de Pedidos e Produção
 
 #### 2.3.1. Tela de Produção Geral ('/dashboard/orders')
-- **Visão**: Lista todos os pedidos em produção ativa.
+- Lista todos os pedidos em andamento com filtros por etapa, data, cliente e cortadeira.
 - **Código de Cores das Linhas**:
-    - **Azul**: Prioridade.
-    - **Vermelho (Forte)**: Atraso crítico (+45 dias).
-    - **Vermelho (Claro)**: Atraso (30-45 dias).
-    - **Amarelo**: Atenção (15-30 dias).
-- **Ações**:
-    - **Visualizar (Ícone de Olho)**: Abre um pop-up com a ficha do pedido.
-    - **Menu ('...')**: Permite Editar, Imprimir, Marcar Prioridade, Cancelar e Excluir (move para a lixeira).
+  - **Azul**: Prioridade alta.
+  - **Vermelho Forte**: Atraso crítico (+45 dias).
+  - **Vermelho Claro**: Atraso (30-45 dias).
+  - **Amarelo**: Atenção (15-30 dias).
+- **Ações Rápidas**:
+  - Visualizar Ficha Completa com dados técnicos, grade e comprovantes.
+  - Menu de Opções ('...'): Editar, Imprimir (layout otimizado com QR Code em 1 folha), Marcar Prioridade, Cancelar e Mover para a Lixeira.
 
-#### 2.3.2. Telas de Etapas Específicas (Corte, Estampagem, etc.)
-- **Funcionamento**: São similares à Produção Geral, mas filtradas por etapa.
-- **Ações Específicas**:
-    - **Avançar Etapa (Ícone de Check)**: Move o pedido para a próxima etapa.
-    - **Checklists (Separação e Arremate)**: Exige o preenchimento de um checklist para avançar.
-    - **Página de Corte**: Exige a seleção de uma cortadeira. Contém abas para a fila normal, 'Reposição' e 'Lotes de Facção'.
-    - **Página de Estampagem**: Permite 'Registrar Perda', que move o pedido para a fila de 'Reposição de Corte'.
+#### 2.3.2. Fases Específicas de Produção
+- **Corte ('/dashboard/cutting')**: Controle de corte por profissional, com abas para Fila Normal, Reposição e Lotes de Facção.
+- **Estampa ('/dashboard/printing')**: Fila de estamparia (Silk, DTF, Sublimação, Bordado) com botão para registrar perdas.
+- **Separação & Arremate**: Exige conferência de checklist antes de avançar para a próxima etapa.
+- **Costura ('/dashboard/sewing')**: Acompanhamento de facções e costureiras parceiras.
 
 #### 2.3.3. Criar e Editar Pedidos ('/dashboard/orders/new')
-- **Formulário Completo**: Preencha as informações do cliente, produto, grade de tamanhos, layout, financeiro e controle interno.
-- **Salvar**: Um diálogo de confirmação aparece antes de salvar.
+- Formulário intuitivo dividido em blocos:
+  1. **Cliente e Responsável**: Vínculo com cadastro de clientes.
+  2. **Produto e Grade de Tamanhos**: Modelo, tecido, gola, manga e grade completa (Tradicional, Babylook, Infantil).
+  3. **Layout e Fotos de Referência**: 3 slots para anexar artes do pedido com opções de Visualizar (zoom), Alterar e Excluir.
+  4. **Financeiro e Comprovantes**: Prazos, valores unitários e anexo de comprovantes de pagamento (Entrada e Restante) com compressão automática.
+  5. **Custos & Rentabilidade do Pedido (CPV/CMV)**: Mostra em tempo real o valor de venda, custo de produção, lucro líquido real e margem de lucro.
+     - **Silk Screen**: Fixado no padrão de R$ 8,00 por peça (frente/costas/mangas), com campo para editar se houver negociação.
+     - **Calculadora Inteligente de DTF**: Calcula automaticamente pelo consumo em metros (rolo 58cm a R$ 50/m) + frete rateado pelo total de peças.
+     - **Atalho 'Editar Custos Base'**: Acesso direto para ajustar os custos da fábrica.
 
-### 2.4. Gerenciamento de Clientes ('/dashboard/customers')
-- **Listagem e Busca**: Visualize e pesquise todos os clientes.
-- **Ações**:
-    - **Criar Cliente**: Leva ao formulário de cadastro.
-    - **Ver Ficha**: Abre a página de detalhes do cliente.
-    - **Histórico de Pedidos (Pop-up)**: Mostra todos os pedidos do cliente em um pop-up.
-    - **Editar**: Abre o formulário de edição do cliente.
-    - **Excluir**: Remove o cliente do sistema após confirmação.
+### 2.4. Custos Base e Formação de Preço ('/dashboard/settings?tab=cost-rates')
+- Permite configurar todos os custos unitários que formam o Custo do Produto Vendido (CPV):
+  - **Tecidos / Malhas**: Custo por peça (PP, PV, Piquet PA, Dryfit, Oxford, etc.).
+  - **Mão de Obra**: Custo de confecção por modelo (Costura + Corte).
+  - **Estamparia**: Tabela de Silk (R$ 8,00), DTF, Sublimação e Bordado.
+  - **Aviamentos & Impostos**: Embalagem individual (R$ 0,45), linha, botões e alíquotas de Imposto e Taxa de Cartão.
 
-### 2.5. Perfil do Usuário ('/dashboard/profile')
-- **Gerenciamento da Conta**: Permite editar nome, e-mail e foto do perfil.
-- **Segurança**: Inclui um formulário para alteração de senha.
-- **Histórico de Atividades**: Registra e exibe as ações mais importantes realizadas pelo usuário.
+### 2.5. Clientes ('/dashboard/customers')
+- Cadastro completo de empresas, contatos, CNPJ, CPF, endereço e histórico de compras.
 
-### 2.6. Controle de Estoque ('/dashboard/inventory')
-- **Visão Geral**: Gerencie o estoque de matéria-prima (malhas, tecidos, etc.).
-- **Categorias**: O estoque é organizado em abas por categoria.
-- **Ações**: Botões em cada linha para 'Registrar Entrada/Saída' de material e 'Ver Histórico'.
+### 2.6. Configurações e Backup ('/dashboard/settings')
+- **Categorias com Ícones**: Modelos, Materiais, Cores, Golas, Mangas, Cortadeiras, Costureiras e Formas de Pagamento.
+- **Reordenação Inteligente**: Arraste os itens para alterar a ordem em que aparecem nos formulários.
+- **Backup e Exportação**:
+  - Download de cópia completa do sistema em formato JSON.
+  - Exportação da planilha completa de pedidos em formato CSV (compatível com Excel).
+  - Restauração de backups salvos anteriormente.
 
-### 2.7. Relatórios
-- **Acesso**: Pelo menu do usuário no canto superior direito.
-- **Tipos**:
-    - **Vendas**: Consolida as vendas por vendedor para um determinado período.
-    - **Corte**: Agrupa a produção de peças por cortadeira.
-    - **Costura**: Agrupa a produção por costureira, com cálculo de comissão por modelo de peça.
-    - **Caixa**: Visão consolidada das movimentações financeiras.
-
-### 2.8. Fluxo de Caixa Diário ('/dashboard/financial/cash-flow')
-- **Visão Diária**: Permite registrar e visualizar todas as entradas e saídas de um dia específico.
-- **Adição Rápida com IA**: Permite extrair dados de transação por voz ou por imagem de comprovante.
-- **Fechamento de Caixa**: Calcula a diferença (sobra ou falta) do caixa ao final do dia.
-
-### 2.9. Configurações ('/dashboard/settings')
-- **Gerenciamento de Listas**: Permite gerenciar as opções usadas nos formulários do sistema (Modelos, Materiais, Cores, etc.).
-- **Ações**: Adicionar, editar ou excluir itens das listas.
-- **Reordenação (Arrastar e Soltar)**: Permite reordenar tanto as categorias no menu lateral quanto os itens dentro de cada lista para definir a ordem de preferência.
-
-## 3. Controle de Acesso e Permissões
-- **Administrador**: Acesso total a todas as funcionalidades do sistema.
-- **Gerente**: Acesso total, similar ao Administrador.
-- **Vendedores**: Acesso a todas as etapas de produção e ao cadastro de clientes. Podem criar pedidos e clientes, mas não acessam configurações do sistema.
-- **Cortadeira**: Acesso exclusivo à página 'Corte', visualizando apenas os pedidos atribuídos a ela. Pode avançar a etapa dos seus pedidos.
+### 2.7. Fluxo de Caixa Diário ('/dashboard/financial/cash-flow')
+- Registro de entradas e saídas por data, fechamento de caixa e acompanhamento financeiro.
 `;

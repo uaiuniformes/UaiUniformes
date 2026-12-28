@@ -23,7 +23,9 @@ import { Separator } from '@/components/ui/separator';
 import { Upload, ArrowLeft, Home, X, ChevronsUpDown, MessageSquareQuote, Image as ImageIcon } from 'lucide-react';
 import { dataStore, useCustomers } from '@/lib/data-store';
 import { calculateOrderCosts } from '@/lib/cost-calculator';
+import { compressImage } from '@/lib/utils';
 import { OrderCostBreakdown } from './order-cost-breakdown';
+import { ReceiptAttachment } from './receipt-attachment';
 import type { Customer, Order } from '@/lib/types';
 import {
   orderModels,
@@ -230,6 +232,12 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
   const [deliveryDate, setDeliveryDate] = useState<Date | undefined>();
   const [entryDate, setEntryDate] = useState<Date | undefined>();
   
+  // Receipts / Comprovantes state
+  const [entryProof, setEntryProof] = useState<string | null>(null);
+  const [entryProofName, setEntryProofName] = useState<string | null>(null);
+  const [remainingProof, setRemainingProof] = useState<string | null>(null);
+  const [remainingProofName, setRemainingProofName] = useState<string | null>(null);
+  
   const [selectedModel, setSelectedModel] = useState('');
   const [productionType, setProductionType] = useState<string>('');
   
@@ -258,6 +266,11 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
   const [sendNotifications, setSendNotifications] = useState(true);
   const [imagePreviews, setImagePreviews] = useState<(string | null)[]>([null, null, null]);
 
+  // Estados para personalização de custo de estamparia (Silk negociado / Calculadora DTF)
+  const [customStampCostPerPiece, setCustomStampCostPerPiece] = useState<number | null>(null);
+  const [dtfMeters, setDtfMeters] = useState<number | null>(null);
+  const [dtfFreight, setDtfFreight] = useState<number | null>(null);
+
   const router = useRouter();
   const { customers } = useCustomers();
   const allCustomers: Customer[] = customers && customers.length > 0 ? customers : dataStore.getCustomers();
@@ -282,6 +295,11 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
       setSendNotifications(existingOrder.notifications);
       setImagePreviews(existingOrder.imageUrls && existingOrder.imageUrls.length > 0 ? existingOrder.imageUrls : [null, null, null]);
 
+      setEntryProof(existingOrder.entryAmountProofUrl || null);
+      setEntryProofName(existingOrder.entryAmountProofName || (existingOrder.entryAmountProofUrl ? 'Comprovante_Entrada' : null));
+      setRemainingProof(existingOrder.remainingAmountProofUrl || null);
+      setRemainingProofName(existingOrder.remainingAmountProofName || (existingOrder.remainingAmountProofUrl ? 'Comprovante_Restante' : null));
+
       setSelectedSleeveType(existingOrder.sleeveType || '');
       setSelectedCollarType(existingOrder.collarType || '');
 
@@ -292,6 +310,16 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
       setNotes(existingOrder.notes || '');
       if (existingOrder.sizes) {
         setSizesQuantities(existingOrder.sizes);
+      }
+
+      if (existingOrder.costDetails) {
+        if (existingOrder.costDetails.customStampCostPerPiece !== undefined) {
+          setCustomStampCostPerPiece(existingOrder.costDetails.customStampCostPerPiece);
+        }
+        if (existingOrder.costDetails.dtfDetails) {
+          setDtfMeters(existingOrder.costDetails.dtfDetails.meters ?? null);
+          setDtfFreight(existingOrder.costDetails.dtfDetails.freight ?? null);
+        }
       }
 
       const ensureArray = (value: any) => Array.isArray(value) ? value : (value ? [value] : []);
@@ -362,8 +390,12 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
       stampTypes: selectedStampTypes,
       quantity: totalQuantity || 1,
       totalValue: totalPrice || 0,
+      rates: dataStore.getCostRates(),
+      customStampCostPerPiece: customStampCostPerPiece ?? undefined,
+      dtfMeters: dtfMeters ?? undefined,
+      dtfFreight: dtfFreight ?? undefined,
     });
-  }, [selectedModel, selectedMaterials, selectedStampTypes, totalQuantity, totalPrice]);
+  }, [selectedModel, selectedMaterials, selectedStampTypes, totalQuantity, totalPrice, customStampCostPerPiece, dtfMeters, dtfFreight]);
   
   const handleOrderDateChange = (date: Date | undefined) => {
     setOrderDate(date);
@@ -375,16 +407,17 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
     }
   };
   
-  const handleImageChange = (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageChange = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
+      try {
+        const compressedBase64 = await compressImage(file, 1000, 1000, 0.75);
         const newPreviews = [...imagePreviews];
-        newPreviews[index] = reader.result as string;
+        newPreviews[index] = compressedBase64;
         setImagePreviews(newPreviews);
-      };
-      reader.readAsDataURL(file);
+      } catch (err) {
+        console.warn('Erro ao processar imagem:', err);
+      }
     }
   };
 
@@ -441,6 +474,10 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
         amountPaid: amountPaid || 0,
         paymentCondition: selectedPaymentConditions as any,
         paymentMethod: (selectedPaymentMethods[0] || 'Dinheiro') as any,
+        entryAmountProofUrl: entryProof || undefined,
+        entryAmountProofName: entryProof ? (entryProofName || 'Comprovante_Entrada') : undefined,
+        remainingAmountProofUrl: remainingProof || undefined,
+        remainingAmountProofName: remainingProof ? (remainingProofName || 'Comprovante_Restante') : undefined,
         imageUrls: (imagePreviews.filter(Boolean) as string[]),
         costDetails: liveCostDetails,
       };
@@ -706,45 +743,21 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
         </CardHeader>
         <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {[0, 1, 2].map((index) => (
-                <div key={index}>
-                    {imagePreviews[index] ? (
-                    <div className="relative group">
-                        <Image
-                        src={imagePreviews[index]!}
-                        alt={`Preview ${index + 1}`}
-                        width={300}
-                        height={150}
-                        className="rounded-lg object-cover w-full h-32"
-                        />
-                        <Button
-                        variant="destructive"
-                        size="icon"
-                        className="absolute top-2 right-2 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={() => handleRemoveImage(index)}
-                        >
-                        <X className="h-4 w-4" />
-                        </Button>
-                    </div>
-                    ) : (
-                    <Label
-                        htmlFor={`image${index + 1}`}
-                        className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer bg-card hover:bg-muted"
-                    >
-                        <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                        <Upload className="w-8 h-8 mb-2 text-muted-foreground" />
-                        <p className="mb-2 text-sm text-muted-foreground">Imagem {index + 1}</p>
-                        </div>
-                        <Input
-                            id={`image${index + 1}`}
-                            type="file"
-                            className="hidden"
-                            onChange={(e) => handleImageChange(index, e)}
-                        />
-                    </Label>
-                    )}
-                </div>
-            ))}
+              {[0, 1, 2].map((index) => (
+                <ReceiptAttachment
+                  key={index}
+                  id={`layout-image-${index + 1}`}
+                  label={`Imagem ${index + 1}`}
+                  value={imagePreviews[index]}
+                  variant="card"
+                  accept="image/*"
+                  onChange={(url) => {
+                    const newPreviews = [...imagePreviews];
+                    newPreviews[index] = url;
+                    setImagePreviews(newPreviews);
+                  }}
+                />
+              ))}
             </div>
         </CardContent>
       </Card>
@@ -812,22 +825,49 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
         costDetails={liveCostDetails} 
         totalValue={totalPrice} 
         quantity={totalQuantity} 
+        isEditable={true}
+        onCostChange={(changes) => {
+          if (changes.customStampCostPerPiece !== undefined) {
+            setCustomStampCostPerPiece(changes.customStampCostPerPiece);
+          }
+          if (changes.dtfMeters !== undefined) {
+            setDtfMeters(changes.dtfMeters);
+          }
+          if (changes.dtfFreight !== undefined) {
+            setDtfFreight(changes.dtfFreight);
+          }
+        }}
       />
       
       {/* Comprovantes */}
       <Card>
         <CardHeader>
             <CardTitle>Comprovantes e Pagamentos</CardTitle>
+            <CardDescription>
+              Anexe, visualize, substitua ou remova os comprovantes de pagamento (Entrada e Restante).
+            </CardDescription>
           </CardHeader>
-        <CardContent className="grid md:grid-cols-2 gap-4 items-end">
-          <div className="grid gap-2">
-            <Label htmlFor="proof-entry">Comprovante Entrada</Label>
-            <Input id="proof-entry" type="file" />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="proof-remaining">Comprovante Restante</Label>
-            <Input id="proof-remaining" type="file" />
-          </div>
+        <CardContent className="grid md:grid-cols-2 gap-4 items-start">
+          <ReceiptAttachment
+            id="proof-entry"
+            label="Comprovante Entrada"
+            value={entryProof}
+            fileName={entryProofName}
+            onChange={(url, name) => {
+              setEntryProof(url);
+              setEntryProofName(name);
+            }}
+          />
+          <ReceiptAttachment
+            id="proof-remaining"
+            label="Comprovante Restante"
+            value={remainingProof}
+            fileName={remainingProofName}
+            onChange={(url, name) => {
+              setRemainingProof(url);
+              setRemainingProofName(name);
+            }}
+          />
            <div className="grid grid-cols-2 gap-4 md:col-span-2">
               <div className="grid gap-2">
                 <Label htmlFor="amount-paid">Valor de Entrada Pago (R$)</Label>

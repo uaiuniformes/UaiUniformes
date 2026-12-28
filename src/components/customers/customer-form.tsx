@@ -23,6 +23,7 @@ import {
 import { Upload, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import type { Customer } from '@/lib/types';
+import { compressImage } from '@/lib/utils';
 import { dataStore } from '@/lib/data-store';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -113,14 +114,15 @@ export function CustomerForm({ customer: initialCustomer }: { customer?: Custome
     }
   };
 
-  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLogoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setLogoPreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+      try {
+        const compressed = await compressImage(file, 600, 600, 0.75);
+        setLogoPreview(compressed);
+      } catch (err) {
+        console.warn('Erro ao processar logo:', err);
+      }
     }
   };
 

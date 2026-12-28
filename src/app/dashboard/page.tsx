@@ -1,11 +1,9 @@
-
 'use client';
 
 import {
   Package,
   Scissors,
   Palette,
-  CheckCircle,
   Archive,
   Wrench,
   UserPlus,
@@ -14,40 +12,20 @@ import {
   ListTodo,
   ThumbsUp,
   PackageCheck,
-  Search,
-  Hammer,
   DollarSign,
-  ArrowUpCircle,
-  ArrowDownCircle,
-  XCircle
 } from 'lucide-react';
-import Link from 'next/link';
 import * as React from 'react';
 import { StatsCard } from '@/components/dashboard/stats-card';
 import { ProductionChart } from '@/components/dashboard/production-chart';
-import {
-  productionStats,
-  monthlyProductionData,
-  productionTypeData,
-  recentOrdersData,
-  cuttingChartData,
-} from '@/lib/mock-data';
 import { useOrders } from '@/lib/data-store';
+import { internalResponsibles, cutters } from '@/components/orders/order-constants';
+import type { OrderStage, Responsible } from '@/lib/types';
 import { ProductionTypeChart } from '@/components/dashboard/production-type-chart';
-import { RecentOrdersTable } from '@/components/dashboard/recent-orders-table';
 import { Button } from '@/components/ui/button';
 import { CuttingChart } from '@/components/dashboard/cutting-chart';
-import { Input } from '@/components/ui/input';
 import { LoaderLink } from '@/components/dashboard/loader-link';
-import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useToast } from '@/hooks/use-toast';
-import type { PaymentType } from '@/lib/types';
-
 
 export default function DashboardPage() {
-  const [searchTerm, setSearchTerm] = React.useState('');
   const { orders } = useOrders();
 
   const inProduction = orders.filter(o => !['Finalizado', 'Entregue', 'Cancelado', 'Deletado'].includes(o.stage)).length;
@@ -60,25 +38,92 @@ export default function DashboardPage() {
   const finishedCount = orders.filter(o => o.stage === 'Finalizado').length;
   const deliveredCount = orders.filter(o => o.stage === 'Entregue').length;
 
-  const [filteredRecentOrders, setFilteredRecentOrders] = React.useState(recentOrdersData);
+  const monthlyProductionData = React.useMemo(() => {
+    const activeOrders = orders.filter(o => !['Entregue', 'Cancelado', 'Deletado'].includes(o.stage));
+    const counts = activeOrders.reduce((acc, order) => {
+      acc[order.responsible] = (acc[order.responsible] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    const colors: Record<string, string> = {
+      Eduardo: 'hsl(var(--chart-1))',
+      Luciano: 'hsl(var(--chart-2))',
+      Poliana: 'hsl(var(--chart-3))',
+      Gabriel: 'hsl(var(--chart-4))',
+      Larilson: 'hsl(var(--chart-5))',
+      Vendedor: 'hsl(var(--muted-foreground))',
+      Terceiros: 'hsl(var(--accent-foreground))',
+    };
+    const shortNames: Record<string, string> = {
+      Eduardo: 'Edu',
+      Luciano: 'Lu',
+      Poliana: 'Poli',
+      Gabriel: 'Gabi',
+      Larilson: 'Lari',
+      Vendedor: 'Vend',
+      Terceiros: 'Terc',
+    };
+    return internalResponsibles.map((resp: Responsible) => ({
+      name: shortNames[resp] || resp,
+      Pedidos: counts[resp] || 0,
+      fill: colors[resp] || 'hsl(var(--chart-1))',
+    }));
+  }, [orders]);
 
-  React.useEffect(() => {
-    const lowercasedTerm = searchTerm.toLowerCase();
-    if (!lowercasedTerm) {
-      setFilteredRecentOrders(recentOrdersData);
-      return;
-    }
-    
-    const results = recentOrdersData.filter(order => 
-      order.customerName?.toLowerCase().includes(lowercasedTerm) ||
-      order.customerResponsible?.toLowerCase().includes(lowercasedTerm) ||
-      order.model?.toLowerCase().includes(lowercasedTerm) ||
-      order.type?.some(t => t.toLowerCase().includes(lowercasedTerm)) ||
-      order.stage?.toLowerCase().includes(lowercasedTerm) ||
-      order.status?.toLowerCase().includes(lowercasedTerm)
-    );
-    setFilteredRecentOrders(results);
-  }, [searchTerm]);
+  const productionTypeData = React.useMemo(() => {
+    const stageCounts = orders.reduce((acc, order) => {
+      if (!['Entregue', 'Cancelado', 'Deletado'].includes(order.stage)) {
+        acc[order.stage] = (acc[order.stage] || 0) + 1;
+      }
+      return acc;
+    }, {} as Record<string, number>);
+    const stageColors: Record<string, string> = {
+      Corte: '#6B7280',
+      'Reposição de Corte': '#F59E0B',
+      Estampagem: '#F97316',
+      Separação: '#EAB308',
+      Costura: '#A855F7',
+      Arremate: '#A1A1AA',
+      Correção: '#EF4444',
+      Finalizado: '#14B8A6',
+    };
+    const stageOrder: OrderStage[] = [
+      'Corte',
+      'Reposição de Corte',
+      'Estampagem',
+      'Separação',
+      'Costura',
+      'Arremate',
+      'Correção',
+      'Finalizado',
+    ];
+    return stageOrder
+      .filter(stage => stageCounts[stage] > 0)
+      .map(stage => ({
+        name: stage,
+        value: stageCounts[stage],
+        fill: stageColors[stage] || '#CCCCCC',
+      }));
+  }, [orders]);
+
+  const cuttingChartData = React.useMemo(() => {
+    const counts = orders.reduce((acc, order) => {
+      if (order.cutter) {
+        acc[order.cutter] = (acc[order.cutter] || 0) + 1;
+      }
+      return acc;
+    }, {} as Record<string, number>);
+    const cutterColors: Record<string, string> = {
+      Magda: 'hsl(var(--chart-1))',
+      'Cortador Terceirizado': 'hsl(var(--chart-2))',
+      'A Laser': 'hsl(var(--chart-3))',
+      'Ilma Maria': 'hsl(var(--chart-4))',
+    };
+    return cutters.map(cutter => ({
+      name: cutter,
+      value: counts[cutter] || 0,
+      fill: cutterColors[cutter] || 'hsl(var(--muted))',
+    }));
+  }, [orders]);
 
   return (
     <>
@@ -178,27 +223,10 @@ export default function DashboardPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6 pb-6">
         <ProductionChart data={monthlyProductionData} />
         <CuttingChart data={cuttingChartData} />
         <ProductionTypeChart data={productionTypeData} />
-      </div>
-      
-       <div className="grid grid-cols-1 gap-6 mt-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <h2 className="text-xl font-bold tracking-tight">Pedidos Recentes</h2>
-              <div className="relative w-full sm:w-64">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                    type="search"
-                    placeholder="Buscar pedidos recentes..."
-                    className="pl-8 w-full"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                />
-              </div>
-          </div>
-          <RecentOrdersTable data={filteredRecentOrders} />
       </div>
     </>
   );

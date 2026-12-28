@@ -23,6 +23,7 @@ import { FileUp, Upload } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DatePicker } from '../ui/datepicker';
 import { Textarea } from '../ui/textarea';
+import { ReceiptAttachment } from './receipt-attachment';
 
 interface DeliveryConfirmationDialogProps {
   order: Order;
@@ -31,7 +32,8 @@ interface DeliveryConfirmationDialogProps {
     deliveryDetails: {
       deliveryMethod: DeliveryMethod;
       deliveryRecipient?: string;
-      remainingAmountProofUrl?: string; // Should be File object in a real app
+      remainingAmountProofUrl?: string;
+      remainingAmountProofName?: string;
       remainingAmountPaid?: number;
       finalPaymentDate?: string;
     }
@@ -49,7 +51,8 @@ export function DeliveryConfirmationDialog({
   const [nextStage, setNextStage] = React.useState<OrderStage | 'Entregue'>('Entregue');
   const [deliveryMethod, setDeliveryMethod] = React.useState<DeliveryMethod | undefined>();
   const [recipientName, setRecipientName] = React.useState('');
-  const [proofFile, setProofFile] = React.useState<File | null>(null);
+  const [proofUrl, setProofUrl] = React.useState<string | null>(order.remainingAmountProofUrl || null);
+  const [proofName, setProofName] = React.useState<string | null>(order.remainingAmountProofName || null);
   const [remainingAmountPaid, setRemainingAmountPaid] = React.useState<number | undefined>();
   const [finalPaymentDate, setFinalPaymentDate] = React.useState<Date | undefined>(new Date());
   const [correctionReason, setCorrectionReason] = React.useState('');
@@ -71,7 +74,8 @@ export function DeliveryConfirmationDialog({
       onConfirm({
         deliveryMethod,
         deliveryRecipient: deliveryMethod === 'Retirado em Loja' ? recipientName : undefined,
-        remainingAmountProofUrl: proofFile ? proofFile.name : undefined, // In real app, you'd upload the file
+        remainingAmountProofUrl: proofUrl || undefined,
+        remainingAmountProofName: proofName || undefined,
         remainingAmountPaid: remainingAmountPaid,
         finalPaymentDate: finalPaymentDate?.toISOString()
       });
@@ -88,18 +92,14 @@ export function DeliveryConfirmationDialog({
       setNextStage('Entregue');
       setDeliveryMethod(undefined);
       setRecipientName('');
-      setProofFile(null);
+      setProofUrl(order.remainingAmountProofUrl || null);
+      setProofName(order.remainingAmountProofName || null);
       setRemainingAmountPaid(undefined);
       setFinalPaymentDate(new Date());
       setCorrectionReason('');
     }
   }
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      setProofFile(e.target.files[0]);
-    }
-  };
 
   const canConfirmDelivery = !!deliveryMethod && (deliveryMethod !== 'Retirado em Loja' || recipientName.trim() !== '');
   const canConfirmCorrection = correctionReason.trim().length > 10;
@@ -179,24 +179,17 @@ export function DeliveryConfirmationDialog({
                     )}
 
                     {(paymentCondition.includes('Nota') || needsPayment) && (
-                      <div className="grid w-full max-w-sm items-center gap-1.5">
-                        <Label>{paymentCondition.includes('Nota') ? 'Foto da Nota de Cobrança' : 'Comprovante Restante'}</Label>
-                         <Label htmlFor="proof-upload" className={cn("flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-lg cursor-pointer bg-card hover:bg-muted", proofFile && 'border-green-500')}>
-                                <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                                     {proofFile ? (
-                                        <>
-                                            <FileUp className="w-6 h-6 mb-1 text-green-500" />
-                                            <p className="text-xs text-green-500 truncate max-w-full px-4">{proofFile.name}</p>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Upload className="w-6 h-6 mb-1 text-muted-foreground" />
-                                            <p className="text-xs text-muted-foreground">{paymentCondition.includes('Nota') ? 'Anexar foto da nota' : 'Anexar comprovante'}</p>
-                                        </>
-                                     )}
-                                </div>
-                                <Input id="proof-upload" type="file" className="hidden" accept="image/*" onChange={handleFileChange} />
-                            </Label>
+                      <div className="w-full">
+                        <ReceiptAttachment
+                          id="proof-delivery"
+                          label={paymentCondition.includes('Nota') ? 'Foto da Nota de Cobrança' : 'Comprovante Restante'}
+                          value={proofUrl}
+                          fileName={proofName}
+                          onChange={(url, name) => {
+                            setProofUrl(url);
+                            setProofName(name);
+                          }}
+                        />
                       </div>
                     )}
                     

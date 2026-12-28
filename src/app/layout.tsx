@@ -7,6 +7,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { Poppins } from 'next/font/google';
 import { LoaderProvider } from '@/hooks/use-loader';
 import { GlobalLoader } from '@/components/dashboard/global-loader';
+import { AuthProvider } from '@/components/auth/auth-provider';
 
 /*
 export const metadata: Metadata = {
@@ -49,10 +50,12 @@ export default function RootLayout({
         <meta name="theme-color" content="#1A1A1A" />
       </head>
       <body className={`${poppins.variable} ${inter.variable} font-body antialiased`}>
-        <LoaderProvider>
-          <GlobalLoader />
-          {children}
-        </LoaderProvider>
+        <AuthProvider>
+          <LoaderProvider>
+            <GlobalLoader />
+            {children}
+          </LoaderProvider>
+        </AuthProvider>
         <Toaster />
       </body>
     </html>
