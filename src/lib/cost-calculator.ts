@@ -238,22 +238,23 @@ export function getProfitMarginBadge(marginPercent: number): {
   colorClass: string;
   badgeVariant: 'default' | 'secondary' | 'destructive' | 'outline';
 } {
-  if (marginPercent >= 30) {
+  const safeMargin = Number.isFinite(Number(marginPercent)) ? Number(marginPercent) : 0;
+  if (safeMargin >= 30) {
     return {
-      label: `${marginPercent.toFixed(1)}% Margem Alta`,
+      label: `${safeMargin.toFixed(1)}% Margem Alta`,
       colorClass: 'text-emerald-700 bg-emerald-50 border-emerald-300',
       badgeVariant: 'default',
     };
   }
-  if (marginPercent >= 15) {
+  if (safeMargin >= 15) {
     return {
-      label: `${marginPercent.toFixed(1)}% Margem Normal`,
+      label: `${safeMargin.toFixed(1)}% Margem Normal`,
       colorClass: 'text-amber-700 bg-amber-50 border-amber-300',
       badgeVariant: 'secondary',
     };
   }
   return {
-    label: `${marginPercent.toFixed(1)}% Margem Baixa`,
+    label: `${safeMargin.toFixed(1)}% Margem Baixa`,
     colorClass: 'text-rose-700 bg-rose-50 border-rose-300',
     badgeVariant: 'destructive',
   };

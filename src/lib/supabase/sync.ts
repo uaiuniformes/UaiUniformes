@@ -185,6 +185,29 @@ function orderToRow(o: Order) {
 
 function rowToOrder(row: Record<string, unknown>): Order {
   const data = (row.data && typeof row.data === 'object' ? row.data : {}) as Partial<Order>;
+  const rawCost = (data.costDetails && typeof data.costDetails === 'object'
+    ? data.costDetails
+    : null) as Record<string, unknown> | null;
+
+  const costDetails = rawCost
+    ? {
+        fabricCost: Number(rawCost.fabricCost) || 0,
+        laborCost: Number(rawCost.laborCost) || 0,
+        stampCost: Number(rawCost.stampCost) || 0,
+        accessoriesCost: Number(rawCost.accessoriesCost ?? rawCost.packagingCost) || 0,
+        taxRatePercent: Number(rawCost.taxRatePercent) || 0,
+        paymentFeePercent: Number(rawCost.paymentFeePercent) || 0,
+        unitCost: Number(rawCost.unitCost) || 0,
+        totalCost: Number(rawCost.totalCost) || 0,
+        netProfit: Number(rawCost.netProfit) || 0,
+        profitMarginPercent: Number(rawCost.profitMarginPercent ?? rawCost.profitMargin) || 0,
+        ...(rawCost.customStampCostPerPiece !== undefined
+          ? { customStampCostPerPiece: Number(rawCost.customStampCostPerPiece) }
+          : {}),
+        ...(rawCost.dtfDetails ? { dtfDetails: rawCost.dtfDetails as Order['costDetails'] extends infer T ? T extends { dtfDetails?: infer D } ? D : never : never } : {}),
+      }
+    : undefined;
+
   return {
     ...(data as Order),
     id: String(row.id || data.id || ''),
@@ -203,6 +226,7 @@ function rowToOrder(row: Record<string, unknown>): Order {
     responsible: data.responsible || 'Eduardo',
     artSeparation: data.artSeparation || 'À Separar',
     notifications: data.notifications ?? true,
+    ...(costDetails ? { costDetails } : {}),
   };
 }
 
