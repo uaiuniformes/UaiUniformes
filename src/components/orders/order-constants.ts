@@ -236,10 +236,6 @@ export const paymentConditions = [
 
 export const internalResponsibles = [
   'Eduardo',
-  'Luciano',
-  'Poliana',
-  'Gabriel',
-  'Larilson',
   'Vendedor',
   'Terceiros',
 ];
@@ -259,23 +255,17 @@ export const orderSituations = [
 ] as const;
 
 export const cutters = [
-  'Magda',
-  'Cortador Terceirizado',
-  'A Laser',
-  'Ilma Maria',
+  'Fábrica',
+  'Eduardo',
+  'Gê',
+  'Sonia',
+  'Terceiros',
 ];
 
 export const seamstresses = [
     'Fabrica',
     'Elisangela',
-    'Flavia',
-    'Silvia',
-    'Magda',
-    'Neyrevone',
-    'Rosangela',
-    'Ana',
-    'Dona Cida',
-    'Dona Preta',
+    'Ivanilda',
     'Terceiros',
 ];
 

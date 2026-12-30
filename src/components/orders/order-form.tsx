@@ -260,7 +260,7 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
   // Internal control states
   const [selectedSituation, setSelectedSituation] = useState<string>('Corte');
   const [selectedResponsiblePerson, setSelectedResponsiblePerson] = useState<string>('Eduardo');
-  const [selectedCutter, setSelectedCutter] = useState<string>('Magda');
+  const [selectedCutter, setSelectedCutter] = useState<string>('Fábrica');
   const [selectedSeamstress, setSelectedSeamstress] = useState<string>('Fabrica');
   const [notes, setNotes] = useState<string>('');
   const [lotId, setLotId] = useState<string>('');
@@ -310,7 +310,7 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
 
       setSelectedSituation(existingOrder.stage || 'Corte');
       setSelectedResponsiblePerson(existingOrder.responsible || 'Eduardo');
-      setSelectedCutter(existingOrder.cutter || 'Magda');
+      setSelectedCutter(existingOrder.cutter || 'Fábrica');
       setSelectedSeamstress(existingOrder.seamstress || 'Fabrica');
       setNotes(existingOrder.notes || '');
       setLotId(existingOrder.lotId || '');
@@ -464,7 +464,7 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
         quantity: totalQuantity || 1,
         stage: (selectedSituation || 'Corte') as any,
         responsible: (selectedResponsiblePerson || 'Eduardo') as any,
-        cutter: (selectedCutter || 'Magda') as any,
+        cutter: (selectedCutter || 'Fábrica') as any,
         seamstress: (selectedSeamstress || 'Fabrica') as any,
         artSeparation: existingOrder?.artSeparation || 'À Separar',
         notifications: sendNotifications,

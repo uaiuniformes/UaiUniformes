@@ -238,16 +238,32 @@ export const dataStore = {
     const list = this.getOrders();
     const existingIndex = orderData.id ? list.findIndex(o => o.id === orderData.id) : -1;
 
-    const computedCosts = orderData.costDetails || calculateOrderCosts({
-      model: orderData.model || (existingIndex !== -1 ? list[existingIndex].model : 'Tradicional'),
-      material: orderData.material || (existingIndex !== -1 ? list[existingIndex].material : 'Malha PV'),
-      stampTypes: orderData.type || (existingIndex !== -1 ? list[existingIndex].type : ['Silk']),
-      quantity: Number(orderData.quantity !== undefined ? orderData.quantity : (existingIndex !== -1 ? list[existingIndex].quantity : 1)),
-      totalValue: Number(orderData.value !== undefined ? orderData.value : (existingIndex !== -1 ? list[existingIndex].value : 0)),
-    });
+    const existing = existingIndex !== -1 ? list[existingIndex] : undefined;
+    const touchesCostFields =
+      orderData.model !== undefined ||
+      orderData.material !== undefined ||
+      orderData.type !== undefined ||
+      orderData.quantity !== undefined ||
+      orderData.value !== undefined ||
+      orderData.sizes !== undefined ||
+      orderData.sleeveType !== undefined ||
+      orderData.collarType !== undefined ||
+      orderData.additional !== undefined;
 
-    if (existingIndex !== -1) {
-      const existing = list[existingIndex];
+    const computedCosts =
+      orderData.costDetails !== undefined
+        ? orderData.costDetails
+        : existing && existing.costDetails && !touchesCostFields
+          ? existing.costDetails
+          : calculateOrderCosts({
+              model: orderData.model || existing?.model || 'Tradicional',
+              material: orderData.material || existing?.material || 'Malha PV',
+              stampTypes: orderData.type || existing?.type || ['Silk'],
+              quantity: Number(orderData.quantity !== undefined ? orderData.quantity : (existing?.quantity ?? 1)),
+              totalValue: Number(orderData.value !== undefined ? orderData.value : (existing?.value ?? 0)),
+            });
+
+    if (existingIndex !== -1 && existing) {
       const updated: Order = {
         ...existing,
         ...orderData,
@@ -291,7 +307,7 @@ export const dataStore = {
       responsible: orderData.responsible || 'Eduardo',
       artSeparation: orderData.artSeparation || 'À Separar',
       notifications: orderData.notifications ?? true,
-      cutter: orderData.cutter || 'Magda',
+      cutter: orderData.cutter || 'Fábrica',
       seamstress: orderData.seamstress || 'Fabrica',
       isPriority: orderData.isPriority ?? false,
       material: orderData.material || ['Malha PV'],
