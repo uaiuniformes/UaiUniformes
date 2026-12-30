@@ -40,7 +40,8 @@ import {
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '../ui/scroll-area';
 import { Button } from '../ui/button';
-import { Edit, Printer, RefreshCcw, MessageSquare, QrCode, Copy } from 'lucide-react';
+import { Edit, Printer, RefreshCcw, MessageSquare, QrCode, Copy, ExternalLink, FileText, Link2 } from 'lucide-react';
+import { getDrivePreviewUrl, isExternalDocUrl, getLinkedOrders, getLotSummary } from '@/lib/order-links';
 import { buildWhatsAppMessage, openWhatsApp } from '@/lib/whatsapp';
 import { OrderCostBreakdown } from './order-cost-breakdown';
 import { ReceiptAttachment } from './receipt-attachment';
@@ -176,6 +177,8 @@ export function OrderDetailsDialog({ orderId, trigger, showActions = false, isPr
   };
   
   const isDelivered = order.stage === 'Entregue';
+  const linkedOrders = order.lotId ? getLinkedOrders(order, dataStore.getOrders()) : [];
+  const lotSummary = linkedOrders.length > 1 ? getLotSummary(linkedOrders) : null;
 
   return (
     <Dialog>
@@ -305,13 +308,117 @@ export function OrderDetailsDialog({ orderId, trigger, showActions = false, isPr
                     </div>
 
 
+                    {/* Pedidos Vinculados (Grupo / Lote) */}
+                    {linkedOrders.length > 1 && lotSummary && (
+                        <div className="p-4 border rounded-lg bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-900 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 font-semibold text-sm text-blue-900 dark:text-blue-200">
+                                    <Link2 className="h-4 w-4" />
+                                    Pedidos Vinculados — Grupo <span className="font-mono">{order.lotId}</span>
+                                </div>
+                                <div className="text-xs font-medium text-blue-800 dark:text-blue-300">
+                                    Total do grupo ({lotSummary.count} pedidos): <strong>{lotSummary.totalQuantity} pçs</strong> ·{' '}
+                                    <strong>{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(lotSummary.totalValue)}</strong>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                {linkedOrders.map((linked) => {
+                                    const isCurrent = linked.id === order.id;
+                                    return (
+                                        <div
+                                            key={linked.id}
+                                            className={cn(
+                                                "flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs bg-background",
+                                                isCurrent && "border-primary ring-1 ring-primary/30"
+                                            )}
+                                        >
+                                            <div className="min-w-0">
+                                                <div className="flex items-center gap-1.5 font-semibold">
+                                                    <span className="font-mono">#{linked.id.replace('ORD', '')}</span>
+                                                    <span className="truncate">{linked.model}</span>
+                                                    {isCurrent && <Badge variant="secondary" className="text-[10px] px-1 py-0">Atual</Badge>}
+                                                </div>
+                                                <div className="text-muted-foreground">
+                                                    {linked.quantity} pçs · {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(linked.value)}
+                                                    {linked.stage ? ` · ${linked.stage}` : ' · Sem etapa'}
+                                                </div>
+                                            </div>
+                                            {!isCurrent && (
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="h-7 text-xs shrink-0"
+                                                    onClick={() => {
+                                                        showLoader();
+                                                        router.push(`/dashboard/orders/${linked.id.replace('ORD', '')}`);
+                                                    }}
+                                                >
+                                                    Abrir
+                                                </Button>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
+
                     {/* Layout */}
                     {order.imageUrls && order.imageUrls.length > 0 && (
                         <div className="space-y-2">
                             <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Layout</h3>
                             <Carousel className="w-full">
                             <CarouselContent>
-                                {order.imageUrls.map((url, index) => (
+                                {order.imageUrls.map((url, index) => {
+                                  const isExternalDoc = isExternalDocUrl(url);
+                                  const previewUrl = getDrivePreviewUrl(url);
+                                  if (isExternalDoc) {
+                                    return (
+                                      <CarouselItem key={index}>
+                                        <div className="p-3 border rounded-lg bg-muted/30 flex items-center justify-between gap-2">
+                                          <div className="flex items-center gap-2 min-w-0">
+                                            <FileText className="h-5 w-5 text-red-600 shrink-0" />
+                                            <span className="text-sm font-medium truncate">
+                                              Ficha / Layout {index + 1} (Link Externo)
+                                            </span>
+                                          </div>
+                                          <div className="flex items-center gap-2 shrink-0">
+                                            <Dialog>
+                                              <DialogTrigger asChild>
+                                                <Button type="button" variant="outline" size="sm">
+                                                  Visualizar
+                                                </Button>
+                                              </DialogTrigger>
+                                              <DialogContent className="max-w-4xl w-[95vw] h-[85vh] flex flex-col p-4">
+                                                <DialogHeader>
+                                                  <DialogTitle className="flex items-center justify-between pr-6">
+                                                    <span>Layout do Pedido {order.id.replace('ORD', '')} — Arquivo {index + 1}</span>
+                                                    <a
+                                                      href={url}
+                                                      target="_blank"
+                                                      rel="noopener noreferrer"
+                                                      className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                                                    >
+                                                      <ExternalLink className="h-3.5 w-3.5" />
+                                                      Abrir em nova aba
+                                                    </a>
+                                                  </DialogTitle>
+                                                </DialogHeader>
+                                                <iframe
+                                                  src={previewUrl}
+                                                  title={`Layout ${index + 1}`}
+                                                  className="w-full flex-1 rounded-md border bg-background"
+                                                  allow="autoplay"
+                                                />
+                                              </DialogContent>
+                                            </Dialog>
+                                          </div>
+                                        </div>
+                                      </CarouselItem>
+                                    );
+                                  }
+                                  return (
                                 <CarouselItem key={index}>
                                      <Dialog>
                                         <DialogTrigger asChild>
@@ -339,7 +446,8 @@ export function OrderDetailsDialog({ orderId, trigger, showActions = false, isPr
                                         </DialogContent>
                                     </Dialog>
                                 </CarouselItem>
-                                ))}
+                                  );
+                                })}
                             </CarouselContent>
                             {order.imageUrls.length > 1 && (
                                 <>

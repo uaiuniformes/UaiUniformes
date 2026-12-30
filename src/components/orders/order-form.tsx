@@ -20,8 +20,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
-import { Upload, ArrowLeft, Home, X, ChevronsUpDown, MessageSquareQuote, Image as ImageIcon } from 'lucide-react';
-import { dataStore, useCustomers } from '@/lib/data-store';
+import { Upload, ArrowLeft, Home, X, ChevronsUpDown, MessageSquareQuote, Image as ImageIcon, Link2, Unlink } from 'lucide-react';
+import { dataStore, useCustomers, useOrders } from '@/lib/data-store';
+import { generateLotId, getLinkedOrders, getLotSummary } from '@/lib/order-links';
 import { calculateOrderCosts } from '@/lib/cost-calculator';
 import { compressImage } from '@/lib/utils';
 import { OrderCostBreakdown } from './order-cost-breakdown';
@@ -262,6 +263,8 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
   const [selectedCutter, setSelectedCutter] = useState<string>('Magda');
   const [selectedSeamstress, setSelectedSeamstress] = useState<string>('Fabrica');
   const [notes, setNotes] = useState<string>('');
+  const [lotId, setLotId] = useState<string>('');
+  const [linkTargetOrderId, setLinkTargetOrderId] = useState<string>('');
   
   const [sendNotifications, setSendNotifications] = useState(true);
   const [imagePreviews, setImagePreviews] = useState<(string | null)[]>([null, null, null]);
@@ -273,6 +276,8 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
 
   const router = useRouter();
   const { customers } = useCustomers();
+  const { orders: liveOrders } = useOrders();
+  const allOrders: Order[] = liveOrders && liveOrders.length > 0 ? liveOrders : dataStore.getOrders();
   const allCustomers: Customer[] = customers && customers.length > 0 ? customers : dataStore.getCustomers();
 
   useEffect(() => {
@@ -308,6 +313,7 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
       setSelectedCutter(existingOrder.cutter || 'Magda');
       setSelectedSeamstress(existingOrder.seamstress || 'Fabrica');
       setNotes(existingOrder.notes || '');
+      setLotId(existingOrder.lotId || '');
       if (existingOrder.sizes) {
         setSizesQuantities(existingOrder.sizes);
       }
@@ -471,6 +477,7 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
         additional: selectedAdditionals as any,
         sizes: sizesQuantities,
         notes: notes,
+        lotId: lotId.trim() || undefined,
         amountPaid: amountPaid || 0,
         paymentCondition: selectedPaymentConditions as any,
         paymentMethod: (selectedPaymentMethods[0] || 'Dinheiro') as any,
@@ -483,6 +490,14 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
       };
 
       const saved = dataStore.saveOrder(orderPayload);
+
+      // Se o usuário vinculou a outro pedido que ainda não tinha lotId, grava o mesmo lotId nele também
+      if (linkTargetOrderId && saved.lotId) {
+        const target = allOrders.find((o) => o.id === linkTargetOrderId);
+        if (target && target.id !== saved.id && target.lotId !== saved.lotId) {
+          dataStore.saveOrder({ ...target, lotId: saved.lotId });
+        }
+      }
 
       toast({
         title: isEditMode ? "Pedido Atualizado!" : "Pedido Criado!",
@@ -936,6 +951,128 @@ export function OrderForm({ existingOrder }: { existingOrder?: Order }) {
               </Select>
             </div>
         </CardContent>
+      </Card>
+
+      {/* Pedidos Vinculados (Grupo / Lote) */}
+      <Card>
+          <CardHeader className="pb-3">
+              <CardTitle className="text-lg flex items-center gap-2">
+                  <Link2 className="h-5 w-5 text-primary" />
+                  Pedidos Vinculados (Grupo)
+              </CardTitle>
+              <CardDescription>
+                  Vincule pedidos diferentes do mesmo cliente (ex.: polo + gola redonda + calça) para manter cada item limpo com sua própria grade, custo e etapa.
+              </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid gap-2">
+                      <Label htmlFor="lot-id">Código do Grupo (opcional)</Label>
+                      <div className="flex gap-2">
+                          <Input
+                              id="lot-id"
+                              placeholder="Ex.: LOTE-084"
+                              value={lotId}
+                              onChange={(e) => setLotId(e.target.value)}
+                          />
+                          {lotId ? (
+                              <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="icon"
+                                  title="Desvincular do grupo"
+                                  onClick={() => {
+                                      setLotId('');
+                                      setLinkTargetOrderId('');
+                                  }}
+                              >
+                                  <Unlink className="h-4 w-4" />
+                              </Button>
+                          ) : (
+                              <Button
+                                  type="button"
+                                  variant="outline"
+                                  onClick={() => setLotId(generateLotId(existingOrder?.id))}
+                              >
+                                  Gerar
+                              </Button>
+                          )}
+                      </div>
+                  </div>
+                  <div className="grid gap-2">
+                      <Label>Vincular a outro pedido existente</Label>
+                      <Select
+                          value={linkTargetOrderId || '__none__'}
+                          onValueChange={(val) => {
+                              if (val === '__none__') {
+                                  setLinkTargetOrderId('');
+                                  return;
+                              }
+                              setLinkTargetOrderId(val);
+                              const target = allOrders.find((o) => o.id === val);
+                              if (target) {
+                                  setLotId(target.lotId || generateLotId(target.id));
+                              }
+                          }}
+                      >
+                          <SelectTrigger>
+                              <SelectValue placeholder="Selecione um pedido para vincular" />
+                          </SelectTrigger>
+                          <SelectContent>
+                              <SelectItem value="__none__">Nenhum (pedido avulso)</SelectItem>
+                              {allOrders
+                                  .filter((o) => o.stage !== 'Deletado' && o.id !== existingOrder?.id)
+                                  .sort((a, b) => {
+                                      const aSame = selectedCompany && a.customerName === selectedCompany ? 0 : 1;
+                                      const bSame = selectedCompany && b.customerName === selectedCompany ? 0 : 1;
+                                      if (aSame !== bSame) return aSame - bSame;
+                                      return b.id.localeCompare(a.id);
+                                  })
+                                  .slice(0, 60)
+                                  .map((o) => (
+                                      <SelectItem key={o.id} value={o.id}>
+                                          #{o.id.replace('ORD', '')} — {o.customerName} ({o.quantity} pçs){o.lotId ? ` [${o.lotId}]` : ''}
+                                      </SelectItem>
+                                  ))}
+                          </SelectContent>
+                      </Select>
+                  </div>
+              </div>
+              {(() => {
+                  if (!lotId.trim()) return null;
+                  const siblings = getLinkedOrders({ ...(existingOrder || ({} as Order)), lotId: lotId.trim() }, allOrders)
+                      .filter((o) => o.id !== existingOrder?.id);
+                  if (siblings.length === 0) {
+                      return (
+                          <p className="text-xs text-muted-foreground">
+                              Este pedido será salvo no grupo <span className="font-mono font-semibold">{lotId.trim()}</span>. Ao salvar, qualquer outro pedido selecionado acima entrará no mesmo grupo.
+                          </p>
+                      );
+                  }
+                  const summary = getLotSummary(siblings);
+                  return (
+                      <div className="rounded-md border bg-muted/40 p-3 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <span className="font-semibold">
+                                  Outros pedidos no grupo <span className="font-mono">{lotId.trim()}</span> ({siblings.length}):
+                              </span>
+                              <span className="text-muted-foreground">
+                                  +{summary.totalQuantity} pçs · +{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(summary.totalValue)}
+                              </span>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                              {siblings.map((s) => (
+                                  <span key={s.id} className="inline-flex items-center gap-1.5 rounded border bg-background px-2 py-1 text-xs">
+                                      <span className="font-mono font-semibold">#{s.id.replace('ORD', '')}</span>
+                                      <span>{s.model}</span>
+                                      <span className="text-muted-foreground">({s.quantity} pçs)</span>
+                                  </span>
+                              ))}
+                          </div>
+                      </div>
+                  );
+              })()}
+          </CardContent>
       </Card>
 
       {/* Observações */}

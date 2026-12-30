@@ -5,7 +5,8 @@ import * as React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { PlusCircle, Search, Eye, Printer, Edit, MoreHorizontal, Trash2, XCircle, Clock, Star, Home } from 'lucide-react';
+import { PlusCircle, Search, Eye, Printer, Edit, MoreHorizontal, Trash2, XCircle, Clock, Star, Home, FileText, ExternalLink, Link2 } from 'lucide-react';
+import { getDrivePreviewUrl, isExternalDocUrl } from '@/lib/order-links';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -142,8 +143,16 @@ function OrderRow({
 
   return (
     <TableRow key={order.id} className={cn(getRowColor(), 'hover:text-black hover:font-bold')}>
-      <TableCell className="p-2 font-medium w-[80px]">
-        {order.id.replace('ORD', '')}
+      <TableCell className="p-2 font-medium w-[90px]">
+        <div className="flex flex-col gap-0.5">
+          <span>{order.id.replace('ORD', '')}</span>
+          {order.lotId && (
+            <span className="inline-flex items-center gap-0.5 text-[9px] font-mono bg-blue-50 text-blue-700 border border-blue-200 rounded px-1 py-0 w-fit" title={`Grupo: ${order.lotId}`}>
+              <Link2 className="h-2.5 w-2.5" />
+              {order.lotId}
+            </span>
+          )}
+        </div>
       </TableCell>
       <TableCell className="p-2">{order.customerName}</TableCell>
       <TableCell className="p-2">{order.customerResponsible}</TableCell>
@@ -180,36 +189,77 @@ function OrderRow({
       <TableCell className="p-2">
         <Dialog>
           <DialogTrigger asChild>
-            <Image
-              src={order.imageUrls?.[0] || `https://placehold.co/40x40.png`}
-              alt={order.model}
-              width={40}
-              height={40}
-              className="rounded-md cursor-pointer"
-              data-ai-hint="clothing apparel"
-            />
+            {isExternalDocUrl(order.imageUrls?.[0]) ? (
+              <button
+                type="button"
+                className="w-10 h-10 rounded-md border bg-red-50 text-red-600 flex items-center justify-center hover:bg-red-100 cursor-pointer"
+                title="Ver ficha / layout (Google Drive)"
+              >
+                <FileText className="h-5 w-5" />
+              </button>
+            ) : (
+              <Image
+                src={order.imageUrls?.[0] || `https://placehold.co/40x40.png`}
+                alt={order.model}
+                width={40}
+                height={40}
+                className="rounded-md cursor-pointer"
+                data-ai-hint="clothing apparel"
+              />
+            )}
           </DialogTrigger>
-          <DialogContent className="p-0 max-w-2xl bg-transparent border-0 shadow-none">
-            <DialogTitle className="sr-only">Layout do Pedido {order.customerName} - {order.model}</DialogTitle>
-            <Carousel>
+          <DialogContent className="w-[95vw] max-w-4xl p-4 flex flex-col gap-3">
+            <DialogTitle className="flex items-center justify-between pr-6 text-base">
+              <span>Layout do Pedido {order.customerName} - {order.model}</span>
+            </DialogTitle>
+            <Carousel className="w-full">
               <CarouselContent>
-                {(order.imageUrls || [`https://placehold.co/800x400.png`]).map((url, index) => (
-                  <CarouselItem key={index}>
-                    <Image
-                      src={url}
-                      alt={`${order.model} - Imagem ${index + 1}`}
-                      width={800}
-                      height={400}
-                      className="rounded-md"
-                      data-ai-hint="clothing apparel"
-                    />
-                  </CarouselItem>
-                ))}
+                {(order.imageUrls && order.imageUrls.length > 0 ? order.imageUrls : [`https://placehold.co/800x400.png`]).map((url, index) => {
+                  const isLink = isExternalDocUrl(url);
+                  if (isLink) {
+                    return (
+                      <CarouselItem key={index}>
+                        <div className="flex flex-col gap-2 h-[72vh]">
+                          <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
+                            <span className="truncate">Link / Arquivo {index + 1}</span>
+                            <a
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-medium text-primary hover:underline shrink-0"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              Abrir em nova aba
+                            </a>
+                          </div>
+                          <iframe
+                            src={getDrivePreviewUrl(url)}
+                            title={`${order.model} - Link ${index + 1}`}
+                            className="w-full flex-1 rounded-md border bg-background"
+                            allow="autoplay"
+                          />
+                        </div>
+                      </CarouselItem>
+                    );
+                  }
+                  return (
+                    <CarouselItem key={index} className="flex items-center justify-center">
+                      <Image
+                        src={url}
+                        alt={`${order.model} - Imagem ${index + 1}`}
+                        width={800}
+                        height={400}
+                        className="rounded-md max-h-[72vh] w-auto object-contain"
+                        data-ai-hint="clothing apparel"
+                      />
+                    </CarouselItem>
+                  );
+                })}
               </CarouselContent>
               {order.imageUrls && order.imageUrls.length > 1 && (
                 <>
-                  <CarouselPrevious className="absolute left-2 top-1/2 -translate-y-1/2" />
-                  <CarouselNext className="absolute right-2 top-1/2 -translate-y-1/2" />
+                  <CarouselPrevious className="left-2" />
+                  <CarouselNext className="right-2" />
                 </>
               )}
             </Carousel>
