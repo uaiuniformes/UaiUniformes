@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 import Image from 'next/image';
+import { OrderLayoutCell } from '@/components/orders/order-layout-cell';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Search, Eye, Check, ArrowLeft, Home, MoreHorizontal, Trash2, XCircle, Printer, Info, AlertTriangle } from 'lucide-react';
@@ -22,7 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { mockOrders } from '@/lib/mock-data';
+import { useOrders } from '@/lib/data-store';
 import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
@@ -140,66 +141,11 @@ function OrderRow({ order, onStageChange }: OrderRowProps) {
       <TableCell className="p-2 text-center">{daysInProduction}</TableCell>
       <TableCell className="p-2 text-center">{daysInStage}</TableCell>
       <TableCell className="p-2">
-        <Dialog>
-          <DialogTrigger asChild>
-            <Image
-              src={order.imageUrls?.[0] || `https://placehold.co/40x40.png`}
-              alt={order.model}
-              width={40}
-              height={40}
-              className="rounded-md cursor-pointer"
-              data-ai-hint="clothing apparel"
-            />
-          </DialogTrigger>
-          <DialogContent className="p-0 max-w-2xl bg-transparent border-0 shadow-none">
-            <DialogHeader>
-              <DialogTitle className="sr-only">
-                Layout do Pedido {order.customerName} - {order.model}
-              </DialogTitle>
-            </DialogHeader>
-            <Carousel>
-              <CarouselContent>
-                {(order.imageUrls || [`https://placehold.co/800x400.png`]).map(
-                  (url, index) => (
-                    <CarouselItem key={index}>
-                      <Dialog>
-                        <DialogTrigger asChild>
-                            <div className="p-1">
-                                <Image
-                                    src={url}
-                                    alt={`Referência ${index + 1}`}
-                                    width={800}
-                                    height={400}
-                                    className="rounded-md object-cover cursor-pointer aspect-[2/1] w-full"
-                                    data-ai-hint="clothing apparel"
-                                />
-                            </div>
-                        </DialogTrigger>
-                        <DialogContent className="p-0 max-w-4xl bg-transparent border-0 shadow-none">
-                            <DialogTitle className="sr-only">Layout do Pedido {order.model} - Imagem {index + 1}</DialogTitle>
-                            <Image
-                                src={url}
-                                alt={`Referência ${index + 1}`}
-                                width={1200}
-                                height={600}
-                                className="rounded-md"
-                                data-ai-hint="clothing apparel"
-                            />
-                        </DialogContent>
-                    </Dialog>
-                    </CarouselItem>
-                  )
-                )}
-              </CarouselContent>
-              {order.imageUrls && order.imageUrls.length > 1 && (
-                <>
-                  <CarouselPrevious className="absolute left-2 top-1/2 -translate-y-1/2" />
-                  <CarouselNext className="absolute right-2 top-1/2 -translate-y-1/2" />
-                </>
-              )}
-            </Carousel>
-          </DialogContent>
-        </Dialog>
+        <OrderLayoutCell
+          imageUrls={order.imageUrls}
+          model={order.model}
+          customerName={order.customerName}
+        />
       </TableCell>
       <TableCell className="p-2">
         <div className="flex items-center gap-2">
@@ -283,7 +229,7 @@ function OrderRow({ order, onStageChange }: OrderRowProps) {
 function CorrectionPageContent() {
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = React.useState('');
-  const [orders, setOrders] = React.useState<Order[]>(mockOrders);
+  const { orders, advanceOrderStage } = useOrders();
   const router = useRouter();
   const { showLoader, hideLoader } = useLoader();
 
@@ -333,21 +279,7 @@ function CorrectionPageContent() {
     showLoader();
     try {
       await new Promise(resolve => setTimeout(resolve, 500));
-      const order = orders.find((o) => o.id === orderId);
-
-      const updatedOrders = orders.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              stage: newStage,
-              stageHistory: [
-                ...(o.stageHistory || []),
-                { stage: newStage, startDate: new Date().toISOString() },
-              ],
-            }
-          : o
-      );
-      setOrders(updatedOrders);
+      const order = advanceOrderStage(orderId, newStage);
   
       if (order) {
         toast({

@@ -8,7 +8,9 @@ import { mockOrders, mockCustomers } from '@/lib/mock-data';
 import { dataStore } from '@/lib/data-store';
 import type { Order, Customer, StageHistory } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { Printer, Edit, ArrowLeft, Eye, Home, Clock, MessageSquare, QrCode } from 'lucide-react';
+import { Printer, Edit, ArrowLeft, Eye, Home, Clock, MessageSquare, QrCode, FileText, ExternalLink } from 'lucide-react';
+import { getDrivePreviewUrl, isExternalDocUrl } from '@/lib/order-links';
+import { ResolvedImage } from '@/components/orders/resolved-image';
 import { buildWhatsAppMessage, openWhatsApp } from '@/lib/whatsapp';
 import { OrderCostBreakdown } from '@/components/orders/order-cost-breakdown';
 import { ReceiptAttachment } from '@/components/orders/receipt-attachment';
@@ -342,35 +344,76 @@ export default function OrderDetailsPage({}: OrderDetailsPageProps) {
                         <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider print:text-[10px]">Layout / Referência Visual</h3>
                          <Carousel className="w-full">
                            <CarouselContent>
-                             {order.imageUrls.map((url, index) => (
-                               <CarouselItem key={index}>
-                                 <Dialog>
-                                   <DialogTrigger asChild>
-                                     <div className="p-1 print:p-0">
-                                       <Image
+                             {order.imageUrls.map((url, index) => {
+                               if (isExternalDocUrl(url)) {
+                                 return (
+                                   <CarouselItem key={index}>
+                                     <div className="p-3 border rounded-lg bg-muted/30 flex items-center justify-between gap-2 print:p-1.5">
+                                       <div className="flex items-center gap-2 min-w-0">
+                                         <FileText className="h-5 w-5 text-red-600 shrink-0" />
+                                         <span className="text-sm font-medium truncate">
+                                           Ficha / Layout {index + 1} (Link Externo)
+                                         </span>
+                                       </div>
+                                       <div className="flex items-center gap-2 shrink-0 no-print">
+                                         <Dialog>
+                                           <DialogTrigger asChild>
+                                             <Button type="button" variant="outline" size="sm">
+                                               Visualizar
+                                             </Button>
+                                           </DialogTrigger>
+                                           <DialogContent className="max-w-4xl w-[95vw] h-[85vh] flex flex-col p-4">
+                                             <DialogHeader>
+                                               <DialogTitle className="flex items-center justify-between pr-6">
+                                                 <span>Layout do Pedido {order.id.replace('ORD', '')} — Arquivo {index + 1}</span>
+                                                 <a
+                                                   href={url}
+                                                   target="_blank"
+                                                   rel="noopener noreferrer"
+                                                   className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                                                 >
+                                                   <ExternalLink className="h-3.5 w-3.5" />
+                                                   Abrir em nova aba
+                                                 </a>
+                                               </DialogTitle>
+                                             </DialogHeader>
+                                             <iframe
+                                               src={getDrivePreviewUrl(url)}
+                                               title={`Layout ${index + 1}`}
+                                               className="w-full flex-1 rounded-md border bg-background"
+                                               allow="autoplay"
+                                             />
+                                           </DialogContent>
+                                         </Dialog>
+                                       </div>
+                                     </div>
+                                   </CarouselItem>
+                                 );
+                               }
+                               return (
+                                 <CarouselItem key={index}>
+                                   <Dialog>
+                                     <DialogTrigger asChild>
+                                       <div className="p-1 print:p-0">
+                                         <ResolvedImage
+                                           src={url}
+                                           alt={`Referência ${index + 1}`}
+                                           className="rounded-md object-cover cursor-pointer aspect-[2/1] w-full border print:max-h-20 print:w-auto print:mx-auto print:object-contain"
+                                         />
+                                       </div>
+                                     </DialogTrigger>
+                                     <DialogContent className="p-2 max-w-4xl bg-background border shadow-lg">
+                                        <DialogTitle className="sr-only">Layout do Pedido {order.model} - Imagem {index + 1}</DialogTitle>
+                                       <ResolvedImage
                                          src={url}
                                          alt={`Referência ${index + 1}`}
-                                         width={800}
-                                         height={400}
-                                         className="rounded-md object-cover cursor-pointer aspect-[2/1] w-full print:max-h-20 print:w-auto print:mx-auto print:object-contain"
-                                         data-ai-hint="clothing apparel"
+                                         className="rounded-md max-h-[80vh] w-auto mx-auto object-contain"
                                        />
-                                     </div>
-                                   </DialogTrigger>
-                                   <DialogContent className="p-0 max-w-4xl bg-transparent border-0 shadow-none">
-                                      <DialogTitle className="sr-only">Layout do Pedido {order.model} - Imagem {index + 1}</DialogTitle>
-                                     <Image
-                                       src={url}
-                                       alt={`Referência ${index + 1}`}
-                                       width={1200}
-                                       height={600}
-                                       className="rounded-md"
-                                       data-ai-hint="clothing apparel"
-                                     />
-                                   </DialogContent>
-                                 </Dialog>
-                               </CarouselItem>
-                             ))}
+                                     </DialogContent>
+                                   </Dialog>
+                                 </CarouselItem>
+                               );
+                             })}
                            </CarouselContent>
                            {order.imageUrls.length > 1 && (
                             <>

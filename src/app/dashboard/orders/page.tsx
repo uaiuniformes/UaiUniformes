@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PlusCircle, Search, Eye, Printer, Edit, MoreHorizontal, Trash2, XCircle, Clock, Star, Home, FileText, ExternalLink, Link2 } from 'lucide-react';
 import { getDrivePreviewUrl, isExternalDocUrl } from '@/lib/order-links';
+import { ResolvedImage } from '@/components/orders/resolved-image';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -198,13 +199,10 @@ function OrderRow({
                 <FileText className="h-5 w-5" />
               </button>
             ) : (
-              <Image
+              <ResolvedImage
                 src={order.imageUrls?.[0] || `https://placehold.co/40x40.png`}
                 alt={order.model}
-                width={40}
-                height={40}
-                className="rounded-md cursor-pointer"
-                data-ai-hint="clothing apparel"
+                className="w-10 h-10 object-cover rounded-md cursor-pointer border"
               />
             )}
           </DialogTrigger>
@@ -244,13 +242,10 @@ function OrderRow({
                   }
                   return (
                     <CarouselItem key={index} className="flex items-center justify-center">
-                      <Image
+                      <ResolvedImage
                         src={url}
                         alt={`${order.model} - Imagem ${index + 1}`}
-                        width={800}
-                        height={400}
                         className="rounded-md max-h-[72vh] w-auto object-contain"
-                        data-ai-hint="clothing apparel"
                       />
                     </CarouselItem>
                   );

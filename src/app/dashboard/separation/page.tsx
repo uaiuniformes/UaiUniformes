@@ -5,7 +5,7 @@ import * as React from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Search, Eye, Check, Printer, ArrowLeft, Home, AlertTriangle } from 'lucide-react';
+import { Search, Eye, Check, Printer, ArrowLeft, Home, AlertTriangle, FileText, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -22,7 +22,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { mockOrders } from '@/lib/mock-data';
+import { useOrders } from '@/lib/data-store';
+import { getDrivePreviewUrl, isExternalDocUrl } from '@/lib/order-links';
+import { ResolvedImage } from '@/components/orders/resolved-image';
 import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
@@ -139,53 +141,68 @@ function OrderRow({ order, onStageChange, onPrintOrder }: OrderRowProps) {
       <TableCell className="p-2">
         <Dialog>
           <DialogTrigger asChild>
-            <Image
-              src={order.imageUrls?.[0] || `https://placehold.co/40x40.png`}
-              alt={order.model}
-              width={40}
-              height={40}
-              className="rounded-md cursor-pointer"
-              data-ai-hint="clothing apparel"
-            />
+            {isExternalDocUrl(order.imageUrls?.[0]) ? (
+              <button
+                type="button"
+                className="w-10 h-10 rounded-md border bg-red-50 text-red-600 flex items-center justify-center hover:bg-red-100 cursor-pointer"
+                title="Ver ficha / layout (Link Externo)"
+              >
+                <FileText className="h-5 w-5" />
+              </button>
+            ) : (
+              <ResolvedImage
+                src={order.imageUrls?.[0] || `https://placehold.co/40x40.png`}
+                alt={order.model}
+                className="w-10 h-10 object-cover rounded-md cursor-pointer border"
+              />
+            )}
           </DialogTrigger>
-          <DialogContent className="p-0 max-w-2xl bg-transparent border-0 shadow-none">
-             <DialogTitle className="sr-only">Layout do Pedido {order.customerName} - {order.model}</DialogTitle>
-             <Carousel>
+          <DialogContent className="w-[95vw] max-w-4xl p-4 flex flex-col gap-3">
+             <DialogTitle className="text-base">Layout do Pedido {order.customerName} - {order.model}</DialogTitle>
+             <Carousel className="w-full">
               <CarouselContent>
-                {(order.imageUrls || [`https://placehold.co/800x400.png`]).map((url, index) => (
-                  <CarouselItem key={index}>
-                     <Dialog>
-                        <DialogTrigger asChild>
-                            <div className="p-1">
-                                <Image
-                                    src={url}
-                                    alt={`Referência ${index + 1}`}
-                                    width={800}
-                                    height={400}
-                                    className="rounded-md object-cover cursor-pointer aspect-[2/1] w-full"
-                                    data-ai-hint="clothing apparel"
-                                />
-                            </div>
-                        </DialogTrigger>
-                        <DialogContent className="p-0 max-w-4xl bg-transparent border-0 shadow-none">
-                            <DialogTitle className="sr-only">Layout do Pedido {order.model} - Imagem ${index + 1}</DialogTitle>
-                            <Image
-                                src={url}
-                                alt={`Referência ${index + 1}`}
-                                width={1200}
-                                height={600}
-                                className="rounded-md"
-                                data-ai-hint="clothing apparel"
-                            />
-                        </DialogContent>
-                    </Dialog>
-                  </CarouselItem>
-                ))}
+                {(order.imageUrls && order.imageUrls.length > 0 ? order.imageUrls : [`https://placehold.co/800x400.png`]).map((url, index) => {
+                  if (isExternalDocUrl(url)) {
+                    return (
+                      <CarouselItem key={index}>
+                        <div className="flex flex-col gap-2 h-[72vh]">
+                          <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
+                            <span className="truncate">Link / Arquivo {index + 1}</span>
+                            <a
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-medium text-primary hover:underline shrink-0"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              Abrir em nova aba
+                            </a>
+                          </div>
+                          <iframe
+                            src={getDrivePreviewUrl(url)}
+                            title={`${order.model} - Link ${index + 1}`}
+                            className="w-full flex-1 rounded-md border bg-background"
+                            allow="autoplay"
+                          />
+                        </div>
+                      </CarouselItem>
+                    );
+                  }
+                  return (
+                    <CarouselItem key={index} className="flex items-center justify-center">
+                      <ResolvedImage
+                        src={url}
+                        alt={`Referência ${index + 1}`}
+                        className="rounded-md max-h-[72vh] w-auto object-contain"
+                      />
+                    </CarouselItem>
+                  );
+                })}
               </CarouselContent>
               {order.imageUrls && order.imageUrls.length > 1 && (
                 <>
-                  <CarouselPrevious className="absolute left-2 top-1/2 -translate-y-1/2" />
-                  <CarouselNext className="absolute right-2 top-1/2 -translate-y-1/2" />
+                  <CarouselPrevious className="left-2" />
+                  <CarouselNext className="right-2" />
                 </>
               )}
             </Carousel>
@@ -278,7 +295,7 @@ function OrderRow({ order, onStageChange, onPrintOrder }: OrderRowProps) {
 function SeparationPageContent() {
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = React.useState('');
-  const [orders, setOrders] = React.useState<Order[]>(mockOrders);
+  const { orders, advanceOrderStage } = useOrders();
   const router = useRouter();
   const { showLoader, hideLoader } = useLoader();
 
@@ -334,20 +351,7 @@ function SeparationPageContent() {
     showLoader();
     try {
         await new Promise(resolve => setTimeout(resolve, 500));
-        const updatedOrders = orders.map((o) =>
-            o.id === orderId
-            ? {
-                ...o,
-                stage: newStage,
-                stageHistory: [
-                    ...(o.stageHistory || []),
-                    { stage: newStage, startDate: new Date().toISOString() },
-                ],
-                }
-            : o
-        );
-        const order = updatedOrders.find((o) => o.id === orderId);
-        setOrders(updatedOrders);
+        const order = advanceOrderStage(orderId, newStage);
     
         if (order) {
             toast({

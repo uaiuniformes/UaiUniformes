@@ -42,6 +42,7 @@ import { ScrollArea } from '../ui/scroll-area';
 import { Button } from '../ui/button';
 import { Edit, Printer, RefreshCcw, MessageSquare, QrCode, Copy, ExternalLink, FileText, Link2 } from 'lucide-react';
 import { getDrivePreviewUrl, isExternalDocUrl, getLinkedOrders, getLotSummary } from '@/lib/order-links';
+import { ResolvedImage } from './resolved-image';
 import { buildWhatsAppMessage, openWhatsApp } from '@/lib/whatsapp';
 import { OrderCostBreakdown } from './order-cost-breakdown';
 import { ReceiptAttachment } from './receipt-attachment';
@@ -423,25 +424,19 @@ export function OrderDetailsDialog({ orderId, trigger, showActions = false, isPr
                                      <Dialog>
                                         <DialogTrigger asChild>
                                             <div className="p-1">
-                                                <Image
+                                                <ResolvedImage
                                                     src={url}
                                                     alt={`Referência ${index + 1}`}
-                                                    width={800}
-                                                    height={400}
-                                                    className="rounded-md object-cover cursor-pointer aspect-[2/1] w-full"
-                                                    data-ai-hint="clothing apparel"
+                                                    className="rounded-md object-cover cursor-pointer aspect-[2/1] w-full border"
                                                 />
                                             </div>
                                         </DialogTrigger>
-                                        <DialogContent className="p-0 max-w-4xl bg-transparent border-0 shadow-none">
+                                        <DialogContent className="p-2 max-w-4xl bg-background border shadow-lg">
                                             <DialogTitle className="sr-only">Layout do Pedido {order.model} - Imagem {index + 1}</DialogTitle>
-                                            <Image
+                                            <ResolvedImage
                                                 src={url}
                                                 alt={`Referência ${index + 1}`}
-                                                width={1200}
-                                                height={600}
-                                                className="rounded-md"
-                                                data-ai-hint="clothing apparel"
+                                                className="rounded-md max-h-[80vh] w-auto mx-auto object-contain"
                                             />
                                         </DialogContent>
                                     </Dialog>

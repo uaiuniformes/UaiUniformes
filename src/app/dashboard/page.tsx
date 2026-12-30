@@ -31,7 +31,7 @@ export default function DashboardPage() {
   const inProduction = orders.filter(o => !['Finalizado', 'Entregue', 'Cancelado', 'Deletado'].includes(o.stage)).length;
   const cuttingCount = orders.filter(o => o.stage === 'Corte').length;
   const printingCount = orders.filter(o => o.stage === 'Estampagem').length;
-  const separationCount = orders.filter(o => o.stage === 'Separação' || o.artSeparation === 'À Separar').length;
+  const separationCount = orders.filter(o => o.stage === 'Separação').length;
   const sewingCount = orders.filter(o => o.stage === 'Costura').length;
   const finishingCount = orders.filter(o => o.stage === 'Arremate').length;
   const correctionCount = orders.filter(o => o.stage === 'Reposição de Corte' || o.stage === 'Correção').length;

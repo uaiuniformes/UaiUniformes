@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 import Image from 'next/image';
+import { OrderLayoutCell } from '@/components/orders/order-layout-cell';
 import { useRouter } from 'next/navigation';
 import { MoreHorizontal, Search, Eye, ArrowLeft, Home, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -108,43 +109,11 @@ function OrderRow({ order, onRestoreOrder }: OrderRowProps) {
       </TableCell>
       <TableCell className="p-2 text-center">{daysInProduction}</TableCell>
       <TableCell className="p-2">
-        <Dialog>
-          <DialogTrigger asChild>
-            <Image
-              src={order.imageUrls?.[0] || `https://placehold.co/40x40.png`}
-              alt={order.model}
-              width={40}
-              height={40}
-              className="rounded-md cursor-pointer"
-              data-ai-hint="clothing apparel"
-            />
-          </DialogTrigger>
-          <DialogContent className="p-0 max-w-2xl bg-transparent border-0 shadow-none">
-            <DialogTitle className="sr-only">Layout do Pedido {order.customerName} - {order.model}</DialogTitle>
-            <Carousel>
-              <CarouselContent>
-                {(order.imageUrls || [`https://placehold.co/800x400.png`]).map((url, index) => (
-                  <CarouselItem key={index}>
-                    <Image
-                      src={url}
-                      alt={`${order.model} - Imagem ${index + 1}`}
-                      width={800}
-                      height={400}
-                      className="rounded-md"
-                      data-ai-hint="clothing apparel"
-                    />
-                  </CarouselItem>
-                ))}
-              </CarouselContent>
-              {order.imageUrls && order.imageUrls.length > 1 && (
-                <>
-                  <CarouselPrevious className="absolute left-2 top-1/2 -translate-y-1/2" />
-                  <CarouselNext className="absolute right-2 top-1/2 -translate-y-1/2" />
-                </>
-              )}
-            </Carousel>
-          </DialogContent>
-        </Dialog>
+        <OrderLayoutCell
+          imageUrls={order.imageUrls}
+          model={order.model}
+          customerName={order.customerName}
+        />
       </TableCell>
       <TableCell className="p-2">
         <div className="flex items-center gap-2">
